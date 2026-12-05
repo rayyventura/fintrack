@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../db";
-import { CADENCES, budgets, categories, goalContributions, recurringDismissals, recurringSchedules, savingsGoals } from "../db/schema";
+import { CADENCES, budgets, categories, financialAccounts, goalContributions, recurringDismissals, recurringSchedules, savingsGoals } from "../db/schema";
 import { requireUser } from "../session";
 import { amount, back, firstError, formObject, isoDate, optionalIsoDate, optionalUuid, requiredStr, str } from "../form";
 import { getI18n } from "@/i18n/server";
@@ -162,6 +162,72 @@ export async function confirmRecurring(fd: FormData) {
   revalidatePath("/recurring");
   revalidatePath("/");
   back("/recurring", { notice: fmt(m.flash.recurringAdded, { name: d.name }) });
+}
+
+/** Manually set up a recurring income or outgoing (salary, rent, subscriptions). */
+export async function createSchedule(fd: FormData) {
+  const user = await requireUser();
+  const { m } = await getI18n();
+  const parsed = z
+    .object({
+      kind: z.enum(["income", "expense"]),
+      name: requiredStr(80),
+      amount,
+      cadence: z.enum(CADENCES),
+      nextDueOn: isoDate,
+      accountId: optionalUuid,
+      categoryId: optionalUuid,
+    })
+    .safeParse(formObject(fd));
+  if (!parsed.success) back("/recurring", { error: firstError(parsed.error, m) });
+  const d = parsed.data;
+  if (d.amount === 0) back("/recurring", { error: m.flash.amountZero });
+  const autoPost = fd.get("autoPost") === "on";
+  if (autoPost && !d.accountId) back("/recurring", { error: m.flash.autoPostNeedsAccount });
+  const db = getDb();
+  let currency = user.currency;
+  if (d.accountId) {
+    const [acc] = await db
+      .select({ currency: financialAccounts.currency })
+      .from(financialAccounts)
+      .where(and(eq(financialAccounts.id, d.accountId), eq(financialAccounts.userId, user.id)))
+      .limit(1);
+    if (!acc) back("/recurring", { error: m.flash.accountNotFound });
+    currency = acc.currency;
+  }
+  if (d.categoryId) {
+    const [cat] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.id, d.categoryId), eq(categories.userId, user.id)))
+      .limit(1);
+    if (!cat) back("/recurring", { error: m.flash.categoryNotFound });
+  }
+  const abs = Math.abs(d.amount);
+  await db.insert(recurringSchedules).values({
+    userId: user.id,
+    name: d.name,
+    accountId: d.accountId,
+    categoryId: d.categoryId,
+    amountMinor: d.kind === "expense" ? -abs : abs,
+    currency,
+    cadence: d.cadence,
+    nextDueOn: d.nextDueOn,
+    autoPost,
+  });
+  revalidatePath("/recurring");
+  revalidatePath("/");
+  back("/recurring", { notice: fmt(m.flash.recurringAdded, { name: d.name }) });
+}
+
+export async function setScheduleAutoPost(fd: FormData) {
+  const user = await requireUser();
+  await getDb()
+    .update(recurringSchedules)
+    .set({ autoPost: fd.get("autoPost") === "1" })
+    .where(and(eq(recurringSchedules.id, String(fd.get("id") ?? "")), eq(recurringSchedules.userId, user.id)));
+  revalidatePath("/recurring");
+  back("/recurring", {});
 }
 
 export async function dismissRecurring(fd: FormData) {

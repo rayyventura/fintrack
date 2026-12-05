@@ -8,6 +8,7 @@ import { categories, userSettings } from "./db/schema";
 import { DEFAULT_CATEGORIES } from "@/domain/default-categories";
 import { todayIn } from "@/domain/dates";
 import { getLocale } from "@/i18n/server";
+import { postDueSchedules } from "./services/recurring";
 
 export interface CurrentUser {
   id: string;
@@ -34,6 +35,13 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
     await setupNewUser(id);
     [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, id)).limit(1);
   }
+  const today = todayIn(settings.timezone);
+  try {
+    await postDueSchedules(id, today);
+  } catch (err) {
+    // Never block the app on this; the next request will try again.
+    console.error("[recurring] auto-post failed", err);
+  }
   return {
     id,
     name: session.user?.name ?? null,
@@ -42,7 +50,7 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
     timezone: settings.timezone,
     locale: settings.locale,
     currency: settings.currency,
-    today: todayIn(settings.timezone),
+    today,
   };
 });
 

@@ -143,6 +143,8 @@ export const recurringSchedules = pgTable("recurring_schedules", {
   cadence: text("cadence").$type<Cadence>().notNull(),
   nextDueOn: date("next_due_on", { mode: "string" }).notNull(),
   isActive: boolean("is_active").notNull().default(true),
+  autoPost: boolean("auto_post").notNull().default(false),
+  lastPostedOn: date("last_posted_on", { mode: "string" }),
   createdAt: createdAt(),
 });
 
