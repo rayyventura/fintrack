@@ -1,4 +1,4 @@
-/** UI languages. Portuguese (Portugal) is the default; English is optional. */
+/** UI languages. Portuguese (Brazil) is the default; English is optional. */
 export const LOCALES = ["pt", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 
@@ -6,7 +6,7 @@ export const DEFAULT_LOCALE: Locale = "pt";
 export const LOCALE_COOKIE = "lang";
 
 /** BCP 47 tag used for <html lang> and for dates and month names. */
-export const INTL_LOCALE: Record<Locale, string> = { pt: "pt-PT", en: "en-GB" };
+export const INTL_LOCALE: Record<Locale, string> = { pt: "pt-BR", en: "en-GB" };
 
 export function isLocale(v: unknown): v is Locale {
   return v === "pt" || v === "en";

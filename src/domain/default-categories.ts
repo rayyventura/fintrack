@@ -9,12 +9,12 @@ export const DEFAULT_CATEGORIES: { name: LocalizedName; kind: "income" | "expens
     kind: "expense",
     color: "#6C5CE7",
     children: [
-      { pt: "Renda", en: "Rent" },
-      { pt: "Água, luz e gás", en: "Utilities" },
-      { pt: "Internet e telemóvel", en: "Internet & phone" },
+      { pt: "Aluguel", en: "Rent" },
+      { pt: "Contas da casa", en: "Utilities" },
+      { pt: "Internet e celular", en: "Internet & phone" },
     ],
   },
-  { name: { pt: "Supermercado", en: "Groceries" }, kind: "expense", color: "#00B894" },
+  { name: { pt: "Mercado", en: "Groceries" }, kind: "expense", color: "#00B894" },
   {
     name: { pt: "Comer fora", en: "Eating out" },
     kind: "expense",
@@ -31,7 +31,7 @@ export const DEFAULT_CATEGORIES: { name: LocalizedName; kind: "income" | "expens
     color: "#0984E3",
     children: [
       { pt: "Transportes públicos", en: "Public transport" },
-      { pt: "Táxi e TVDE", en: "Taxi & rides" },
+      { pt: "Táxi e apps de transporte", en: "Taxi & rides" },
       { pt: "Combustível", en: "Fuel" },
     ],
   },
@@ -42,19 +42,19 @@ export const DEFAULT_CATEGORIES: { name: LocalizedName; kind: "income" | "expens
     color: "#D63031",
     children: [
       { pt: "Farmácia", en: "Pharmacy" },
-      { pt: "Ginásio", en: "Gym" },
+      { pt: "Academia", en: "Gym" },
     ],
   },
-  { name: { pt: "Subscrições", en: "Subscriptions" }, kind: "expense", color: "#A29BFE" },
+  { name: { pt: "Assinaturas", en: "Subscriptions" }, kind: "expense", color: "#A29BFE" },
   { name: { pt: "Lazer", en: "Entertainment" }, kind: "expense", color: "#FDCB6E" },
   { name: { pt: "Viagens", en: "Travel" }, kind: "expense", color: "#00CEC9" },
   { name: { pt: "Educação", en: "Education" }, kind: "expense", color: "#74B9FF" },
-  { name: { pt: "Comissões e impostos", en: "Fees & taxes" }, kind: "expense", color: "#636E72" },
+  { name: { pt: "Taxas e impostos", en: "Fees & taxes" }, kind: "expense", color: "#636E72" },
   { name: { pt: "Outras despesas", en: "Other expenses" }, kind: "expense", color: "#B2BEC3" },
   { name: { pt: "Salário", en: "Salary" }, kind: "income", color: "#00B894" },
   { name: { pt: "Freelance", en: "Freelance" }, kind: "income", color: "#55EFC4" },
   { name: { pt: "Juros e dividendos", en: "Interest & dividends" }, kind: "income", color: "#81ECEC" },
-  { name: { pt: "Outros rendimentos", en: "Other income" }, kind: "income", color: "#B2BEC3" },
+  { name: { pt: "Outras receitas", en: "Other income" }, kind: "income", color: "#B2BEC3" },
 ];
 
 /** Every default name, as pairs, for renaming untouched defaults into another language. */
