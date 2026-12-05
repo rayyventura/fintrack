@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Design tokens: a clean neobank look (soft grey canvas, white cards, one bold accent). */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-canvas: #f2f3f5;
+  --color-card: #ffffff;
+  --color-ink: #191c1f;
+  --color-muted: #6f7882;
+  --color-line: #e6e8eb;
+  --color-subtle: #f4f5f7;
+  --color-accent: #4e5bf2;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #eceefe;
+  --color-positive: #00a46b;
+  --color-negative: #e5484d;
+  --color-warning: #f5a524;
+  --radius-card: 1.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #000000;
+    --color-card: #141619;
+    --color-ink: #f5f6f7;
+    --color-muted: #8d969f;
+    --color-line: #24272b;
+    --color-subtle: #1c1f23;
+    --color-accent: #6e79ff;
+    --color-accent-soft: #1d2040;
+    --color-positive: #25c98b;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-feature-settings: "tnum" 1, "cv11" 1;
+}
+
+@layer components {
+  .card {
+    @apply rounded-[var(--radius-card)] bg-card p-5;
+  }
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-accent text-accent-ink hover:brightness-110;
+  }
+  .btn-secondary {
+    @apply bg-subtle text-ink hover:bg-line;
+  }
+  .btn-danger {
+    @apply bg-negative/10 text-negative hover:bg-negative/15;
+  }
+  .btn-sm {
+    @apply h-9 px-4 text-xs;
+  }
+  .input {
+    @apply h-12 w-full rounded-2xl border border-transparent bg-subtle px-4 text-[15px] text-ink outline-none transition placeholder:text-muted focus:border-accent focus:bg-card;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-muted;
+  }
+  .chip {
+    @apply inline-flex h-8 items-center rounded-full bg-card px-3.5 text-xs font-medium text-ink ring-1 ring-line;
+  }
+  .chip-active {
+    @apply bg-ink text-card ring-ink;
+  }
+}
+
+select.input {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236f7882' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  padding-right: 2.5rem;
+}

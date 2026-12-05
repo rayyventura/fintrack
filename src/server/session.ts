@@ -1,0 +1,66 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { auth } from "@/auth";
+import { getDb } from "./db";
+import { categories, userSettings } from "./db/schema";
+import { DEFAULT_CATEGORIES } from "@/domain/default-categories";
+import { todayIn } from "@/domain/dates";
+
+export interface CurrentUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  timezone: string;
+  locale: string;
+  currency: string;
+  today: string;
+}
+
+/**
+ * Returns the signed-in user or redirects to /signin. Every query and mutation
+ * scopes by the id returned here, never by an id from the client.
+ */
+export const requireUser = cache(async (): Promise<CurrentUser> => {
+  const session = await auth();
+  const id = session?.user?.id;
+  if (!session || !id) redirect("/signin");
+  const db = getDb();
+  let [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, id)).limit(1);
+  if (!settings) {
+    await setupNewUser(id);
+    [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, id)).limit(1);
+  }
+  return {
+    id,
+    name: session.user?.name ?? null,
+    email: session.user?.email ?? null,
+    image: session.user?.image ?? null,
+    timezone: settings.timezone,
+    locale: settings.locale,
+    currency: settings.currency,
+    today: todayIn(settings.timezone),
+  };
+});
+
+async function setupNewUser(userId: string) {
+  const db = getDb();
+  await db.insert(userSettings).values({ userId }).onConflictDoNothing();
+  const existing = await db.select({ id: categories.id }).from(categories).where(eq(categories.userId, userId)).limit(1);
+  if (existing.length) return;
+  for (const c of DEFAULT_CATEGORIES) {
+    const [parent] = await db
+      .insert(categories)
+      .values({ userId, name: c.name, kind: c.kind, color: c.color })
+      .onConflictDoNothing()
+      .returning({ id: categories.id });
+    if (parent && c.children?.length) {
+      await db
+        .insert(categories)
+        .values(c.children.map((name) => ({ userId, name, kind: c.kind, parentId: parent.id })))
+        .onConflictDoNothing();
+    }
+  }
+}

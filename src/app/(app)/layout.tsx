@@ -1,0 +1,27 @@
+import Link from "next/link";
+import { requireUser } from "@/server/session";
+import { BottomNav, SideNav } from "@/components/nav";
+import { Avatar } from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  const name = user.name ?? user.email ?? "You";
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-6xl">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 p-5 lg:flex">
+        <Link href="/" className="px-3 text-xl font-bold tracking-tight">
+          finance<span className="text-accent">.</span>
+        </Link>
+        <SideNav />
+        <Link href="/settings" className="mt-auto flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-card">
+          <Avatar label={name} color="#191c1f" size={32} />
+          <span className="truncate text-sm font-medium">{name}</span>
+        </Link>
+      </aside>
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pt-8">{children}</main>
+      <BottomNav />
+    </div>
+  );
+}

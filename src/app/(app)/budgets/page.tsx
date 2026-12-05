@@ -1,0 +1,108 @@
+import { requireUser } from "@/server/session";
+import { listCategories } from "@/server/queries";
+import { monthOverview } from "@/server/analytics";
+import { createBudget, deleteBudget, updateBudget } from "@/server/actions/planning";
+import { Card, Empty, Field, Flash, Money, PageHeader, Progress, first } from "@/components/ui";
+import { CategorySelect } from "@/components/tx-form";
+import { SubmitButton } from "@/components/submit-button";
+import { MonthSwitcher, parseMonth } from "@/components/month-switcher";
+import { minorToDecimal } from "@/domain/money";
+
+export const metadata = { title: "Budgets" };
+
+export default async function BudgetsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const user = await requireUser();
+  const current = user.today.slice(0, 7);
+  const month = parseMonth(first(sp.month), current);
+  const [overview, cats] = await Promise.all([monthOverview(user.id, month, user.currency), listCategories(user.id)]);
+  const budgets = overview.budgets;
+  const totalLimit = budgets.reduce((s, b) => s + b.progress.limit, 0);
+  const totalSpent = budgets.reduce((s, b) => s + b.progress.spent, 0);
+  const expenseCats = cats.filter((c) => c.kind !== "income");
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHeader title="Budgets" action={<MonthSwitcher month={month} path="/budgets" current={current} />} />
+      <Flash error={first(sp.error)} notice={first(sp.notice)} />
+
+      {budgets.length > 0 && (
+        <Card>
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-sm text-muted">Left to spend</p>
+              <p className="text-3xl font-bold tracking-tight">
+                <Money minor={totalLimit - totalSpent} currency={user.currency} locale={user.locale} />
+              </p>
+            </div>
+            <p className="text-sm text-muted">
+              <Money minor={totalSpent} currency={user.currency} locale={user.locale} /> of{" "}
+              <Money minor={totalLimit} currency={user.currency} locale={user.locale} />
+            </p>
+          </div>
+          <div className="mt-3">
+            <Progress pct={totalLimit ? Math.round((totalSpent / totalLimit) * 100) : 0} state={totalSpent > totalLimit ? "over" : "ok"} />
+          </div>
+        </Card>
+      )}
+
+      <Card title="By category">
+        {budgets.length === 0 ? (
+          <Empty title="No budgets for this month">Set a monthly limit for a category. Subcategories roll up, and transfers never count.</Empty>
+        ) : (
+          <ul className="space-y-5">
+            {budgets.map((b) => (
+              <li key={b.budget.id}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                  <span className="flex items-center gap-2 font-semibold">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: b.categoryColor ?? "#8b93a1" }} />
+                    {b.categoryName}
+                  </span>
+                  <span className="text-sm">
+                    <Money minor={b.progress.spent} currency={user.currency} locale={user.locale} className="font-semibold" />
+                    <span className="text-muted"> / <Money minor={b.progress.limit} currency={user.currency} locale={user.locale} /></span>
+                  </span>
+                </div>
+                <Progress pct={b.progress.pct} state={b.progress.state} />
+                <p className={`mt-1 text-xs ${b.progress.state === "over" ? "font-semibold text-negative" : "text-muted"}`}>
+                  {b.progress.state === "over" ? (
+                    <>Over by <Money minor={-b.progress.remaining} currency={user.currency} locale={user.locale} /></>
+                  ) : (
+                    <><Money minor={b.progress.remaining} currency={user.currency} locale={user.locale} /> left · alert at {b.budget.alertThresholdPct}%</>
+                  )}
+                </p>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs font-semibold text-accent">Edit</summary>
+                  <div className="mt-2 flex flex-wrap items-end gap-2">
+                    <form action={updateBudget} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={b.budget.id} />
+                      <Field label="Monthly limit"><input name="amount" defaultValue={minorToDecimal(b.budget.amountMinor)} className="input !h-10 w-32" inputMode="decimal" /></Field>
+                      <Field label="Alert at %"><input name="alertThresholdPct" type="number" min={1} max={100} defaultValue={b.budget.alertThresholdPct} className="input !h-10 w-24" /></Field>
+                      <button className="btn btn-secondary btn-sm">Save</button>
+                    </form>
+                    <form action={deleteBudget}>
+                      <input type="hidden" name="id" value={b.budget.id} />
+                      <button className="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title="New budget">
+        <form action={createBudget} className="grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="startMonth" value={month} />
+          <Field label="Category"><CategorySelect cats={expenseCats} /></Field>
+          <Field label="Monthly limit"><input name="amount" inputMode="decimal" className="input" placeholder="300,00" required /></Field>
+          <Field label="Alert me at" hint="% of the limit">
+            <input name="alertThresholdPct" type="number" min={1} max={100} defaultValue={80} className="input" />
+          </Field>
+          <div className="self-end"><SubmitButton>Create budget</SubmitButton></div>
+        </form>
+      </Card>
+    </div>
+  );
+}

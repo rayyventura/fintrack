@@ -1,0 +1,18 @@
+export const DEFAULT_CATEGORIES: { name: string; kind: "income" | "expense"; color: string; children?: string[] }[] = [
+  { name: "Housing", kind: "expense", color: "#6C5CE7", children: ["Rent", "Utilities", "Internet & phone"] },
+  { name: "Groceries", kind: "expense", color: "#00B894" },
+  { name: "Eating out", kind: "expense", color: "#E17055", children: ["Restaurants", "Coffee", "Delivery"] },
+  { name: "Transport", kind: "expense", color: "#0984E3", children: ["Public transport", "Taxi & rides", "Fuel"] },
+  { name: "Shopping", kind: "expense", color: "#FD79A8" },
+  { name: "Health", kind: "expense", color: "#D63031", children: ["Pharmacy", "Gym"] },
+  { name: "Subscriptions", kind: "expense", color: "#A29BFE" },
+  { name: "Entertainment", kind: "expense", color: "#FDCB6E" },
+  { name: "Travel", kind: "expense", color: "#00CEC9" },
+  { name: "Education", kind: "expense", color: "#74B9FF" },
+  { name: "Fees & taxes", kind: "expense", color: "#636E72" },
+  { name: "Other expenses", kind: "expense", color: "#B2BEC3" },
+  { name: "Salary", kind: "income", color: "#00B894" },
+  { name: "Freelance", kind: "income", color: "#55EFC4" },
+  { name: "Interest & dividends", kind: "income", color: "#81ECEC" },
+  { name: "Other income", kind: "income", color: "#B2BEC3" },
+];
