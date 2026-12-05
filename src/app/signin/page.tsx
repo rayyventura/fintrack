@@ -11,10 +11,12 @@ export async function generateMetadata() {
   return { title: m.signin.title };
 }
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string }> }) {
+  const { error, callbackUrl } = await searchParams;
+  // Only same-site paths, so the sign-in page can never bounce someone to another site.
+  const to = callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : "/";
   const session = await auth();
-  if (session?.user) redirect("/");
-  const { error } = await searchParams;
+  if (session?.user) redirect(to);
   const { m } = await getI18n();
   const errors: Record<string, string> = { AccessDenied: m.signin.accessDenied, Configuration: m.signin.notConfigured };
   return (
@@ -37,7 +39,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <form
           action={async () => {
             "use server";
-            await signIn("github", { redirectTo: "/" });
+            await signIn("github", { redirectTo: to });
           }}
         >
           <button className="btn btn-primary w-full !h-12 !bg-ink !text-card">
@@ -52,7 +54,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             className="mt-3"
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: "/" });
+              await signIn("google", { redirectTo: to });
             }}
           >
             <button className="btn btn-secondary w-full !h-12 ring-1 ring-line">

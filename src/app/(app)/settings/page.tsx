@@ -5,6 +5,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { getI18n } from "@/i18n/server";
 import { fmt } from "@/i18n/config";
+import { headers } from "next/headers";
+import { listConnections } from "@/server/oauth";
+import { disconnectApp } from "@/server/actions/oauth";
+import { shortDate } from "@/domain/dates";
 
 export async function generateMetadata() {
   const { m } = await getI18n();
@@ -16,8 +20,11 @@ const TIMEZONES = ["Europe/Lisbon", "Atlantic/Azores", "Atlantic/Madeira", "Euro
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const user = await requireUser();
-  const { m, locale } = await getI18n();
+  const { m, locale, intl } = await getI18n();
   const s = m.settings;
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const connections = await listConnections(user.id);
   const tzs = TIMEZONES.includes(user.timezone) ? TIMEZONES : [user.timezone, ...TIMEZONES];
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -33,6 +40,38 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p className="mb-3 text-sm text-muted">{s.translateCategoriesBody}</p>
           <SubmitButton className="btn btn-secondary btn-sm">{s.translateCategories}</SubmitButton>
         </form>
+      </Card>
+
+      <Card title={s.connectorTitle}>
+        <p className="mb-3 text-sm text-muted">{s.connectorBody}</p>
+        <label className="block">
+          <span className="label">{s.connectorUrl}</span>
+          <input readOnly value={`${origin}/mcp`} className="input font-mono text-sm" aria-label={s.connectorUrl} />
+        </label>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted">
+          {s.connectorSteps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-2 text-sm font-semibold">{s.connectedApps}</p>
+          {connections.length === 0 ? (
+            <p className="text-sm text-muted">{s.noConnectedApps}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {connections.map((c) => (
+                <li key={c.grantId} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span>
+                    <span className="block font-semibold">{c.clientName ?? m.connect.anApp}</span>
+                    <span className="text-xs text-muted">{fmt(s.connectedSince, { date: shortDate(c.createdAt.toISOString().slice(0, 10), intl) })}</span>
+                  </span>
+                  <form action={disconnectApp}>
+                    <input type="hidden" name="grantId" value={c.grantId} />
+                    <SubmitButton className="btn btn-danger btn-sm" pendingText="…">{s.disconnect}</SubmitButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </Card>
 
       <Card title={s.preferences}>
