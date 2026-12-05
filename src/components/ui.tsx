@@ -162,3 +162,21 @@ export function DangerZone({ label, children }: { label: string; children: React
 export function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
+
+/** fintrack monogram: serif "f" with a gold dot on deep navy. */
+export function LogoMark({ size = 40 }: { size?: number }) {
+  return (
+    <img
+      src="/logo-mark.png"
+      alt="fintrack"
+      width={size}
+      height={size}
+      className="shrink-0"
+      style={{ width: size, height: size, borderRadius: size * 0.27 }}
+    />
+  );
+}
+
+export function Wordmark({ className }: { className?: string }) {
+  return <span className={cx("font-display font-medium tracking-tight", className)}>fintrack</span>;
+}

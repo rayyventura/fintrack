@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/auth";
+import { LogoMark, Wordmark } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
@@ -17,7 +18,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <main className="flex min-h-dvh items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="mb-10 text-center">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-[22px] bg-accent text-3xl font-bold text-accent-ink">€</div>
+          <div className="mb-6 flex flex-col items-center gap-3">
+            <LogoMark size={72} />
+            <Wordmark className="text-2xl" />
+          </div>
           <h1 className="text-[28px] font-bold tracking-tight">Your money, in one place</h1>
           <p className="mt-2 text-sm text-muted">Balances, spending, budgets and goals. Private to you.</p>
         </div>

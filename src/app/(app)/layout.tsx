@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/server/session";
 import { BottomNav, SideNav } from "@/components/nav";
-import { Avatar } from "@/components/ui";
+import { Avatar, LogoMark, Wordmark } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +11,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 p-5 lg:flex">
-        <Link href="/" className="px-3 text-xl font-bold tracking-tight">
-          finance<span className="text-accent">.</span>
+        <Link href="/" className="flex items-center gap-2.5 px-3">
+          <LogoMark size={32} />
+          <Wordmark className="text-xl" />
         </Link>
         <SideNav />
         <Link href="/settings" className="mt-auto flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-card">

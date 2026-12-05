@@ -3,6 +3,7 @@
 /* Design tokens: a clean neobank look (soft grey canvas, white cards, one bold accent). */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
   --color-canvas: #f2f3f5;
   --color-card: #ffffff;
   --color-ink: #191c1f;
