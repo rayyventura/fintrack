@@ -1,13 +1,19 @@
 import Link from "next/link";
 import { Avatar, Badge, Money } from "./ui";
 import type { TxListRow } from "@/server/queries";
+import { getI18n } from "@/i18n/server";
 
-export function TxRow({ row, locale, showAccount }: { row: TxListRow; locale: string; showAccount?: boolean }) {
+export async function TxRow({ row, locale, showAccount }: { row: TxListRow; locale: string; showAccount?: boolean }) {
+  const { m } = await getI18n();
   const t = row.tx;
   const title = t.merchantName || t.description;
   const isTransfer = t.type === "transfer";
   const subtitle = [
-    isTransfer ? (t.amountMinor < 0 ? "Transfer out" : "Transfer in") : (row.categoryName ?? (t.type === "adjustment" ? "Adjustment" : "Uncategorised")),
+    isTransfer
+      ? t.amountMinor < 0
+        ? m.tx.transferOut
+        : m.tx.transferIn
+      : (row.categoryName ?? (t.type === "adjustment" ? m.tx.types.adjustment : m.common.uncategorised)),
     showAccount ? row.accountName : null,
   ]
     .filter(Boolean)
@@ -20,9 +26,9 @@ export function TxRow({ row, locale, showAccount }: { row: TxListRow; locale: st
           <span className="block truncate text-[15px] font-semibold">{title}</span>
           <span className="flex items-center gap-1.5 truncate text-[13px] text-muted">
             {subtitle}
-            {t.status === "pending" && <Badge tone="warning">Pending</Badge>}
-            {t.status === "cancelled" && <Badge>Cancelled</Badge>}
-            {t.categorySource === "suggestion" && <Badge tone="accent">Suggested</Badge>}
+            {t.status === "pending" && <Badge tone="warning">{m.tx.statuses.pending}</Badge>}
+            {t.status === "cancelled" && <Badge>{m.tx.statuses.cancelled}</Badge>}
+            {t.categorySource === "suggestion" && <Badge tone="accent">{m.tx.suggested}</Badge>}
           </span>
         </span>
         <span className={`text-right text-[15px] font-semibold ${t.status === "cancelled" ? "text-muted line-through" : ""}`}>

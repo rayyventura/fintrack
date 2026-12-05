@@ -11,29 +11,32 @@ import { guessMapping, parseCsv, parseCsvDate } from "@/domain/csv";
 import { findLikelyMatch, importHash } from "@/domain/dedup";
 import { parseAmountToMinor } from "@/domain/money";
 import { addDays } from "@/domain/dates";
+import { getI18n } from "@/i18n/server";
+import { fmt } from "@/i18n/config";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const PATH = "/import";
 
 export async function importCsv(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const file = fd.get("file");
   const accountId = String(fd.get("accountId") ?? "");
-  if (!(file instanceof File) || file.size === 0) back(PATH, { error: "Choose a CSV file" });
-  if (file.size > MAX_BYTES) back(PATH, { error: "File is larger than 5 MB" });
+  if (!(file instanceof File) || file.size === 0) back(PATH, { error: m.flash.chooseCsv });
+  if (file.size > MAX_BYTES) back(PATH, { error: m.flash.fileTooLarge });
   const db = getDb();
   const [account] = await db
     .select()
     .from(financialAccounts)
     .where(and(eq(financialAccounts.id, accountId), eq(financialAccounts.userId, user.id)))
     .limit(1);
-  if (!account) back(PATH, { error: "Choose an account" });
+  if (!account) back(PATH, { error: m.flash.chooseAccount });
 
   const rows = parseCsv(await file.text());
-  if (rows.length < 2) back(PATH, { error: "The file has no data rows" });
+  if (rows.length < 2) back(PATH, { error: m.flash.noRows });
   const header = rows[0];
   const map = guessMapping(header);
-  if (!map) back(PATH, { error: "Couldn't recognise the columns. Expected Date, Description and Amount (or Debit/Credit)." });
+  if (!map) back(PATH, { error: m.flash.unknownColumns });
   const lower = header.map((h) => h.trim().toLowerCase());
   const feeCol = lower.indexOf("fee");
   const currencyCol = lower.indexOf("currency");
@@ -77,7 +80,7 @@ export async function importCsv(fd: FormData) {
       isTransfer: /^(topup|top-up|exchange)$/.test(rowType),
     });
   }
-  if (!parsedRows.length) back(PATH, { error: `No importable rows (${skipped} skipped)` });
+  if (!parsedRows.length) back(PATH, { error: fmt(m.flash.nothingToImport, { skipped }) });
 
   // Manual entries in this account without a bank identity can be reconciled.
   const minDate = parsedRows.reduce((m, p) => (p.occurredOn < m ? p.occurredOn : m), parsedRows[0].occurredOn);
@@ -165,9 +168,9 @@ export async function importCsv(fd: FormData) {
   }
   const duplicates = toInsert.length - inserted + alreadyImported;
   for (const p of ["/", "/transactions", "/accounts", "/reports", "/budgets", "/recurring"]) revalidatePath(p);
-  const parts = [`${inserted} imported`];
-  if (reconciled) parts.push(`${reconciled} matched to manual entries`);
-  if (duplicates) parts.push(`${duplicates} already imported`);
-  if (skipped) parts.push(`${skipped} skipped`);
+  const parts = [fmt(m.flash.imported, { n: inserted })];
+  if (reconciled) parts.push(fmt(m.flash.reconciled, { n: reconciled }));
+  if (duplicates) parts.push(fmt(m.flash.alreadyImported, { n: duplicates }));
+  if (skipped) parts.push(fmt(m.flash.skipped, { n: skipped }));
   back(PATH, { notice: parts.join(" · ") });
 }

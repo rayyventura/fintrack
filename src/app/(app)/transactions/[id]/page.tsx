@@ -16,12 +16,16 @@ import {
 import { Avatar, Badge, Card, DangerZone, Field, Flash, Money, PageHeader, first } from "@/components/ui";
 import { CategorySelect } from "@/components/tx-form";
 import { SubmitButton } from "@/components/submit-button";
-import { addDays, formatDateLabel } from "@/domain/dates";
+import { addDays, formatDateLabel, shortDate } from "@/domain/dates";
 import { explainRule } from "@/domain/categorisation";
 import { findLikelyMatch } from "@/domain/dedup";
 import { minorToDecimal } from "@/domain/money";
+import { getI18n } from "@/i18n/server";
 
-export const metadata = { title: "Transaction" };
+export async function generateMetadata() {
+  const { m } = await getI18n();
+  return { title: m.txDetail.title };
+}
 
 export default async function TransactionPage({
   params,
@@ -34,6 +38,9 @@ export default async function TransactionPage({
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const user = await requireUser();
+  const { m, intl } = await getI18n();
+  const d = m.txDetail;
+  const f = m.tx.form;
   const tx = await getTransaction(user.id, id);
   if (!tx) notFound();
   const db = getDb();
@@ -105,12 +112,12 @@ export default async function TransactionPage({
         </p>
         <h1 className="mt-1 text-lg font-semibold">{title}</h1>
         <p className="text-sm text-muted">
-          {formatDateLabel(tx.occurredOn, user.today)} · {accName.get(tx.accountId)}
+          {formatDateLabel(tx.occurredOn, user.today, intl, { today: m.common.today, yesterday: m.common.yesterday })} · {accName.get(tx.accountId)}
         </p>
         <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-          <Badge>{tx.type}</Badge>
-          {tx.status !== "booked" && <Badge tone="warning">{tx.status}</Badge>}
-          {!tx.isManual && <Badge tone="accent">Imported</Badge>}
+          <Badge>{m.tx.types[tx.type]}</Badge>
+          {tx.status !== "booked" && <Badge tone="warning">{m.tx.statuses[tx.status]}</Badge>}
+          {!tx.isManual && <Badge tone="accent">{d.imported}</Badge>}
           {tx.tags.map((t) => <Badge key={t}>#{t}</Badge>)}
         </div>
       </section>
@@ -118,13 +125,13 @@ export default async function TransactionPage({
       {isTransfer && counterpart && (
         <Card>
           <p className="text-sm">
-            {tx.amountMinor < 0 ? "Sent to " : "Received from "}
+            {tx.amountMinor < 0 ? d.sentTo : d.receivedFrom}{" "}
             <Link className="font-semibold text-accent" href={`/transactions/${counterpart.id}`}>{accName.get(counterpart.accountId)}</Link>
-            . Transfers between your accounts don't count as income or spending.
+            . {d.transferNote}
           </p>
           <form action={unlinkTransfer} className="mt-3">
             <input type="hidden" name="id" value={tx.id} />
-            <SubmitButton className="btn btn-secondary btn-sm">Unlink transfer</SubmitButton>
+            <SubmitButton className="btn btn-secondary btn-sm">{d.unlink}</SubmitButton>
           </form>
         </Card>
       )}
@@ -133,102 +140,102 @@ export default async function TransactionPage({
         <Card>
           {tx.categorySource === "rule" && rule[0] ? (
             <p className="text-sm text-muted">
-              <span className="font-semibold text-ink">Categorised by a rule:</span> {explainRule(rule[0], category.name)}.{" "}
-              <Link href="/categories" className="font-semibold text-accent">Edit rules</Link>
+              <span className="font-semibold text-ink">{d.byRule}</span> {explainRule(rule[0], category.name, m.rules.labels)}.{" "}
+              <Link href="/categories" className="font-semibold text-accent">{d.editRules}</Link>
             </p>
           ) : (
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm text-muted">
-                <span className="font-semibold text-ink">Suggested: {category.name}</span> based on how you categorised this merchant before.
+                <span className="font-semibold text-ink">{d.suggested} {category.name}</span> {d.suggestedWhy}
               </p>
               <form action={acceptSuggestion}>
                 <input type="hidden" name="id" value={tx.id} />
-                <SubmitButton className="btn btn-primary btn-sm">Confirm</SubmitButton>
+                <SubmitButton className="btn btn-primary btn-sm">{d.confirm}</SubmitButton>
               </form>
             </div>
           )}
         </Card>
       )}
 
-      <Card title="Details">
+      <Card title={d.details}>
         <form action={updateTransaction} className="space-y-4">
           <input type="hidden" name="id" value={tx.id} />
           {isTransfer && <input type="hidden" name="type" value={tx.type} />}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Amount" hint={isTransfer ? "Updates both sides" : undefined}>
+            <Field label={f.amount} hint={isTransfer ? d.bothSides : undefined}>
               <input name="amount" inputMode="decimal" defaultValue={minorToDecimal(Math.abs(tx.amountMinor))} className="input" required />
             </Field>
-            <Field label="Date">
+            <Field label={f.date}>
               <input type="date" name="occurredOn" defaultValue={tx.occurredOn} className="input" required />
             </Field>
             {!isTransfer && (
-              <Field label="Type">
+              <Field label={m.transactions.type}>
                 <select name="type" defaultValue={tx.type} className="input">
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                  <option value="refund">Refund</option>
-                  <option value="adjustment">Adjustment</option>
+                  <option value="expense">{m.tx.types.expense}</option>
+                  <option value="income">{m.tx.types.income}</option>
+                  <option value="refund">{m.tx.types.refund}</option>
+                  <option value="adjustment">{m.tx.types.adjustment}</option>
                 </select>
               </Field>
             )}
             {!isTransfer && tx.type === "adjustment" && (
-              <Field label="Direction">
+              <Field label={f.direction}>
                 <select name="direction" defaultValue={tx.amountMinor < 0 ? "out" : "in"} className="input">
-                  <option value="in">Increase balance</option>
-                  <option value="out">Decrease balance</option>
+                  <option value="in">{f.increase}</option>
+                  <option value="out">{f.decrease}</option>
                 </select>
               </Field>
             )}
             {!isTransfer && (
-              <Field label="Category">
+              <Field label={f.category}>
                 <CategorySelect cats={cats} defaultValue={tx.categoryId} />
               </Field>
             )}
-            <Field label="Status">
+            <Field label={f.status}>
               <select name="status" defaultValue={tx.status} className="input">
-                <option value="booked">Booked</option>
-                <option value="pending">Pending</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="booked">{m.tx.statuses.booked}</option>
+                <option value="pending">{m.tx.statuses.pending}</option>
+                <option value="cancelled">{m.tx.statuses.cancelled}</option>
               </select>
             </Field>
             {!isTransfer && (
-              <Field label="Merchant">
+              <Field label={f.merchant}>
                 <input name="merchantName" defaultValue={tx.merchantName ?? ""} className="input" maxLength={120} />
               </Field>
             )}
-            <Field label={tx.isManual ? "Description" : "Bank description"} className="sm:col-span-2">
+            <Field label={tx.isManual ? f.description : d.bankDescription} className="sm:col-span-2">
               <input name="description" defaultValue={tx.description} className="input" required maxLength={300} />
             </Field>
-            <Field label="Tags" hint="Comma separated">
+            <Field label={f.tags} hint={f.tagsHint}>
               <input name="tags" defaultValue={tx.tags.join(", ")} className="input" />
             </Field>
-            <Field label="Notes" className="sm:col-span-2">
+            <Field label={f.notes} className="sm:col-span-2">
               <textarea name="notes" defaultValue={tx.notes ?? ""} rows={2} className="input !h-auto py-3" maxLength={2000} />
             </Field>
           </div>
-          <SubmitButton>Save changes</SubmitButton>
+          <SubmitButton>{d.saveChanges}</SubmitButton>
         </form>
       </Card>
 
       {!isTransfer && tx.type === "expense" && (
-        <Link href={`/transactions/new?type=refund&refundOf=${tx.id}`} className="btn btn-secondary w-full">Record a refund for this</Link>
+        <Link href={`/transactions/new?type=refund&refundOf=${tx.id}`} className="btn btn-secondary w-full">{d.recordRefund}</Link>
       )}
 
       {!isTransfer && sortedCandidates.length > 0 && (
-        <Card title="Is this a transfer between your accounts?">
-          <p className="mb-3 text-sm text-muted">Link it to the matching movement so it stops counting as {tx.amountMinor < 0 ? "spending" : "income"}.</p>
+        <Card title={d.isTransferTitle}>
+          <p className="mb-3 text-sm text-muted">{tx.amountMinor < 0 ? d.linkHintSpending : d.linkHintIncome}</p>
           <ul className="divide-y divide-line">
             {sortedCandidates.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0 text-sm">
                   <span className="block truncate font-semibold">{c.merchantName ?? c.description}</span>
-                  <span className="text-xs text-muted">{accName.get(c.accountId)} · {c.occurredOn}</span>
+                  <span className="text-xs text-muted">{accName.get(c.accountId)} · {shortDate(c.occurredOn, intl)}</span>
                 </span>
                 <Money minor={c.amountMinor} currency={c.currency} locale={user.locale} signed className="text-sm font-semibold" />
                 <form action={linkAsTransfer}>
                   <input type="hidden" name="id" value={tx.id} />
                   <input type="hidden" name="otherId" value={c.id} />
-                  <SubmitButton className="btn btn-secondary btn-sm" pendingText="…">Link</SubmitButton>
+                  <SubmitButton className="btn btn-secondary btn-sm" pendingText="…">{d.link}</SubmitButton>
                 </form>
               </li>
             ))}
@@ -237,19 +244,19 @@ export default async function TransactionPage({
       )}
 
       {duplicates.length > 0 && (
-        <Card title="Possible duplicates">
-          <p className="mb-3 text-sm text-muted">Same account and amount within 3 days. Remove the copy so it isn't counted twice.</p>
+        <Card title={d.duplicatesTitle}>
+          <p className="mb-3 text-sm text-muted">{d.duplicatesBody}</p>
           <ul className="divide-y divide-line">
-            {duplicates.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3 py-2.5">
-                <Link href={`/transactions/${d.id}`} className="min-w-0 text-sm">
-                  <span className="block truncate font-semibold">{d.merchantName ?? d.description}</span>
-                  <span className="text-xs text-muted">{d.occurredOn} · {d.isManual ? "manual" : "imported"}</span>
+            {duplicates.map((dup) => (
+              <li key={dup.id} className="flex items-center justify-between gap-3 py-2.5">
+                <Link href={`/transactions/${dup.id}`} className="min-w-0 text-sm">
+                  <span className="block truncate font-semibold">{dup.merchantName ?? dup.description}</span>
+                  <span className="text-xs text-muted">{shortDate(dup.occurredOn, intl)} · {dup.isManual ? d.manual : d.importedLower}</span>
                 </Link>
                 <form action={resolveDuplicate}>
                   <input type="hidden" name="keepId" value={tx.id} />
-                  <input type="hidden" name="dropId" value={d.id} />
-                  <SubmitButton className="btn btn-danger btn-sm" pendingText="…">Remove copy</SubmitButton>
+                  <input type="hidden" name="dropId" value={dup.id} />
+                  <SubmitButton className="btn btn-danger btn-sm" pendingText="…">{d.removeCopy}</SubmitButton>
                 </form>
               </li>
             ))}
@@ -257,10 +264,10 @@ export default async function TransactionPage({
         </Card>
       )}
 
-      <DangerZone label={isTransfer ? "Delete transfer (both sides)" : "Delete transaction"}>
+      <DangerZone label={isTransfer ? d.deleteTransfer : d.deleteTransaction}>
         <form action={deleteTransaction}>
           <input type="hidden" name="id" value={tx.id} />
-          <SubmitButton className="btn btn-danger">Yes, delete</SubmitButton>
+          <SubmitButton className="btn btn-danger">{d.yesDelete}</SubmitButton>
         </form>
       </DangerZone>
     </div>

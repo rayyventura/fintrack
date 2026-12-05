@@ -1,33 +1,37 @@
 import { redirect } from "next/navigation";
 import { auth, googleEnabled, signIn } from "@/auth";
 import { LogoMark, Wordmark } from "@/components/ui";
+import { LocaleSwitcher } from "@/components/locale-switcher";
+import { getI18n } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sign in" };
 
-const ERRORS: Record<string, string> = {
-  AccessDenied: "This account isn't allowed to sign in.",
-  Configuration: "Sign-in isn't configured yet. Check the AUTH_* environment variables.",
-};
+export async function generateMetadata() {
+  const { m } = await getI18n();
+  return { title: m.signin.title };
+}
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await auth();
   if (session?.user) redirect("/");
   const { error } = await searchParams;
+  const { m } = await getI18n();
+  const errors: Record<string, string> = { AccessDenied: m.signin.accessDenied, Configuration: m.signin.notConfigured };
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
+    <main className="relative flex min-h-dvh items-center justify-center p-6">
+      <LocaleSwitcher className="absolute right-4 top-4 sm:right-6 sm:top-6" />
       <div className="w-full max-w-sm">
         <div className="mb-10 text-center">
           <div className="mb-6 flex flex-col items-center gap-3">
             <LogoMark size={72} />
             <Wordmark className="text-2xl" />
           </div>
-          <h1 className="text-[28px] font-bold tracking-tight">Your money, in one place</h1>
-          <p className="mt-2 text-sm text-muted">Balances, spending, budgets and goals. Private to you.</p>
+          <h1 className="text-[28px] font-bold tracking-tight">{m.signin.headline}</h1>
+          <p className="mt-2 text-sm text-muted">{m.signin.subtitle}</p>
         </div>
         {error && (
           <p role="alert" className="mb-4 rounded-2xl bg-negative/10 px-4 py-3 text-sm font-medium text-negative">
-            {ERRORS[error] ?? "Sign-in failed. Please try again."}
+            {errors[error] ?? m.signin.failed}
           </p>
         )}
         <form
@@ -40,7 +44,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z" />
             </svg>
-            Continue with GitHub
+            {m.signin.github}
           </button>
         </form>
         {googleEnabled && (
@@ -58,7 +62,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
                 <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
                 <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
               </svg>
-              Continue with Google
+              {m.signin.google}
             </button>
           </form>
         )}

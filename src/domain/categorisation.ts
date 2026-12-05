@@ -41,11 +41,20 @@ export function findMatchingRule<T extends RuleLike>(rules: T[], tx: Categorisab
   return null;
 }
 
+export interface RuleLabels {
+  field: Record<RuleLike["field"], string>;
+  match: Record<MatchType, string>;
+}
+
+export const EN_RULE_LABELS: RuleLabels = {
+  field: { any: "description or merchant", description: "description", merchant: "merchant" },
+  match: { contains: "contains", starts_with: "starts with", equals: "equals", regex: "matches pattern" },
+};
+
 /** Human-readable explanation, shown next to auto-categorised transactions. */
-export function explainRule(rule: RuleLike, categoryName: string): string {
-  const field = rule.field === "any" ? "description or merchant" : rule.field;
-  const how =
-    rule.matchType === "starts_with" ? "starts with" : rule.matchType === "regex" ? "matches pattern" : rule.matchType;
+export function explainRule(rule: RuleLike, categoryName: string, labels: RuleLabels = EN_RULE_LABELS): string {
+  const field = labels.field[rule.field];
+  const how = labels.match[rule.matchType] ?? rule.matchType;
   return `${field} ${how} “${rule.matchValue}” → ${categoryName}`;
 }
 

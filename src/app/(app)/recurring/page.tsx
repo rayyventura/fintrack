@@ -7,12 +7,20 @@ import { addDays, addMonths } from "@/domain/dates";
 import { detectRecurring, monthlyEquivalent, nextOccurrence } from "@/domain/recurring";
 import { merchantKey } from "@/domain/merchant";
 import { minorToDecimal } from "@/domain/money";
+import { shortDate } from "@/domain/dates";
+import { getI18n } from "@/i18n/server";
+import { fmt } from "@/i18n/config";
 
-export const metadata = { title: "Recurring" };
+export async function generateMetadata() {
+  const { m } = await getI18n();
+  return { title: m.nav.recurring };
+}
 
 export default async function RecurringPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const user = await requireUser();
+  const { m, intl } = await getI18n();
+  const rm = m.recurring;
   const [schedules, dismissed, cats, history] = await Promise.all([
     listSchedules(user.id),
     listDismissedRecurring(user.id),
@@ -37,17 +45,17 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <PageHeader title="Recurring" subtitle="Subscriptions and regular bills. These are reminders, not transactions." />
+      <PageHeader title={m.nav.recurring} subtitle={rm.subtitle} />
       <Flash error={first(sp.error)} notice={first(sp.notice)} />
 
       <Card>
-        <p className="text-sm text-muted">Regular outgoings, per month</p>
+        <p className="text-sm text-muted">{rm.perMonth}</p>
         <p className="text-3xl font-bold tracking-tight"><Money minor={monthlyOut} currency={user.currency} locale={user.locale} /></p>
       </Card>
 
-      <Card title="Your recurring payments">
+      <Card title={rm.yours}>
         {schedules.length === 0 ? (
-          <Empty title="None confirmed yet">Confirm a suggestion below once we've spotted a pattern in your transactions.</Empty>
+          <Empty title={rm.emptyTitle}>{rm.emptyBody}</Empty>
         ) : (
           <ul className="divide-y divide-line">
             {schedules.map(({ schedule: s, categoryName }) => {
@@ -57,17 +65,17 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
                 <li key={s.id} className={`flex items-center gap-3 py-3 ${s.isActive ? "" : "opacity-50"}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{s.name}</span>
-                    <span className="text-xs capitalize text-muted">{s.cadence}{categoryName ? ` · ${categoryName}` : ""} · next {due}</span>
+                    <span className="text-xs text-muted">{rm.cadences[s.cadence]}{categoryName ? ` · ${categoryName}` : ""} · {fmt(rm.next, { date: shortDate(due, intl) })}</span>
                   </span>
                   <Money minor={s.amountMinor} currency={s.currency} locale={user.locale} signed colored className="font-semibold" />
                   <form action={toggleSchedule}>
                     <input type="hidden" name="id" value={s.id} />
                     <input type="hidden" name="active" value={s.isActive ? "0" : "1"} />
-                    <button className="btn btn-secondary btn-sm">{s.isActive ? "Pause" : "Resume"}</button>
+                    <button className="btn btn-secondary btn-sm">{s.isActive ? rm.pause : rm.resume}</button>
                   </form>
                   <form action={deleteSchedule}>
                     <input type="hidden" name="id" value={s.id} />
-                    <button className="btn btn-danger btn-sm" aria-label="Remove">✕</button>
+                    <button className="btn btn-danger btn-sm" aria-label={rm.remove}>✕</button>
                   </form>
                 </li>
               );
@@ -76,9 +84,9 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
         )}
       </Card>
 
-      <Card title="Suggestions">
+      <Card title={rm.suggestions}>
         {suggestions.length === 0 ? (
-          <p className="text-sm text-muted">No new patterns found. We look for the same merchant at a regular interval with a similar amount, at least 3 times.</p>
+          <p className="text-sm text-muted">{rm.noSuggestions}</p>
         ) : (
           <ul className="divide-y divide-line">
             {suggestions.map((s) => (
@@ -87,7 +95,7 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{s.merchantName}</span>
                     <span className="text-xs text-muted">
-                      <Badge tone="accent">{s.cadence}</Badge> seen {s.occurrences}× · last {s.lastOn}
+                      <Badge tone="accent">{rm.cadences[s.cadence]}</Badge> {fmt(rm.seen, { n: s.occurrences, date: shortDate(s.lastOn, intl) })}
                       {s.categoryId && catName.get(s.categoryId) ? ` · ${catName.get(s.categoryId)}` : ""}
                     </span>
                   </span>
@@ -103,11 +111,11 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
                     <input type="hidden" name="currency" value={s.currency} />
                     <input type="hidden" name="cadence" value={s.cadence} />
                     <input type="hidden" name="nextDueOn" value={s.nextDueOn} />
-                    <SubmitButton className="btn btn-primary btn-sm" pendingText="…">Confirm</SubmitButton>
+                    <SubmitButton className="btn btn-primary btn-sm" pendingText="…">{m.txDetail.confirm}</SubmitButton>
                   </form>
                   <form action={dismissRecurring}>
                     <input type="hidden" name="merchantKey" value={s.merchantKey} />
-                    <button className="btn btn-secondary btn-sm">Not recurring</button>
+                    <button className="btn btn-secondary btn-sm">{rm.notRecurring}</button>
                   </form>
                 </div>
               </li>

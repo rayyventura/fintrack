@@ -7,6 +7,7 @@ import { getDb } from "./db";
 import { categories, userSettings } from "./db/schema";
 import { DEFAULT_CATEGORIES } from "@/domain/default-categories";
 import { todayIn } from "@/domain/dates";
+import { getLocale } from "@/i18n/server";
 
 export interface CurrentUser {
   id: string;
@@ -45,21 +46,26 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   };
 });
 
+/** First sign-in: settings row plus default categories in the visitor's UI language. */
 async function setupNewUser(userId: string) {
   const db = getDb();
-  await db.insert(userSettings).values({ userId }).onConflictDoNothing();
+  const locale = await getLocale();
+  await db
+    .insert(userSettings)
+    .values({ userId, locale: locale === "en" ? "en-IE" : "pt-PT" })
+    .onConflictDoNothing();
   const existing = await db.select({ id: categories.id }).from(categories).where(eq(categories.userId, userId)).limit(1);
   if (existing.length) return;
   for (const c of DEFAULT_CATEGORIES) {
     const [parent] = await db
       .insert(categories)
-      .values({ userId, name: c.name, kind: c.kind, color: c.color })
+      .values({ userId, name: c.name[locale], kind: c.kind, color: c.color })
       .onConflictDoNothing()
       .returning({ id: categories.id });
     if (parent && c.children?.length) {
       await db
         .insert(categories)
-        .values(c.children.map((name) => ({ userId, name, kind: c.kind, parentId: parent.id })))
+        .values(c.children.map((name) => ({ userId, name: name[locale], kind: c.kind, parentId: parent.id })))
         .onConflictDoNothing();
     }
   }

@@ -42,7 +42,7 @@ function parseDateToken(token: string, today: string): string | null {
  * Parses quick entries like "Dinner, €28.50, yesterday", "Uber 12,40",
  * "+1500 salary", "Groceries €54 on monday". Returns null if no amount found.
  */
-export function parseQuickEntry(input: string, today: string): QuickEntry | null {
+export function parseQuickEntry(input: string, today: string, fallbackDescription = "Quick entry"): QuickEntry | null {
   const text = input.trim();
   if (!text) return null;
 
@@ -83,7 +83,7 @@ export function parseQuickEntry(input: string, today: string): QuickEntry | null
   }
 
   if (amountMinor === null) return null;
-  const description = descParts.join(", ").trim() || "Quick entry";
+  const description = descParts.join(", ").trim() || fallbackDescription;
   const type = sign > 0 || (sign === 0 && INCOME_WORDS.test(description)) ? "income" : "expense";
   return { description: description.charAt(0).toUpperCase() + description.slice(1), amountMinor, type, occurredOn: occurredOn ?? today };
 }

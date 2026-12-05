@@ -6,16 +6,23 @@ import { Avatar, Badge, Card, Field, Flash, Money, PageHeader, first } from "@/c
 import { SubmitButton } from "@/components/submit-button";
 import { ChevronRight } from "@/components/icons";
 import { ACCOUNT_TYPES } from "@/server/db/schema";
+import { getI18n } from "@/i18n/server";
+import { plural } from "@/i18n/config";
 
-export const metadata = { title: "Accounts" };
+export async function generateMetadata() {
+  const { m } = await getI18n();
+  return { title: m.nav.accounts };
+}
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const user = await requireUser();
+  const { m } = await getI18n();
+  const a9 = m.accounts;
   const accounts = await listAccountsWithBalances(user.id, true);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <PageHeader title="Accounts" subtitle="Balances are opening balance plus booked transactions." />
+      <PageHeader title={m.nav.accounts} subtitle={a9.subtitle} />
       <Flash error={first(sp.error)} notice={first(sp.notice)} />
 
       {accounts.length > 0 && (
@@ -27,14 +34,14 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                   <Avatar label={a.name} color="#191c1f" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{a.name}</span>
-                    <span className="flex items-center gap-1.5 text-xs capitalize text-muted">
-                      {a.type} · {a.currency} · {a.txCount} transactions {a.isArchived && <Badge>Archived</Badge>}
+                    <span className="flex items-center gap-1.5 text-xs text-muted">
+                      {a9.types[a.type]} · {a.currency} · {plural(a.txCount, m.transactions.count)} {a.isArchived && <Badge>{a9.archived}</Badge>}
                     </span>
                   </span>
                   <span className="text-right">
                     <span className="block font-semibold"><Money minor={a.balance} currency={a.currency} locale={user.locale} /></span>
                     {a.pending !== 0 && (
-                      <span className="text-xs text-muted"><Money minor={a.pending} currency={a.currency} locale={user.locale} signed /> pending</span>
+                      <span className="text-xs text-muted"><Money minor={a.pending} currency={a.currency} locale={user.locale} signed /> {m.home.pending}</span>
                     )}
                   </span>
                   <ChevronRight width={16} height={16} className="text-muted" />
@@ -45,28 +52,28 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
-      <Card title="Add an account">
+      <Card title={a9.addTitle}>
         <form action={createAccount} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" className="sm:col-span-2">
-              <input name="name" className="input" placeholder="e.g. Revolut, Wise EUR, Cash" required maxLength={80} />
+            <Field label={a9.name} className="sm:col-span-2">
+              <input name="name" className="input" placeholder={a9.namePlaceholder} required maxLength={80} />
             </Field>
-            <Field label="Type">
+            <Field label={m.transactions.type}>
               <select name="type" className="input" defaultValue="checking">
-                {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t === "checking" ? "Current account" : t[0].toUpperCase() + t.slice(1)}</option>)}
+                {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{a9.types[t]}</option>)}
               </select>
             </Field>
-            <Field label="Currency">
+            <Field label={a9.currency}>
               <input name="currency" className="input uppercase" defaultValue="EUR" maxLength={3} required />
             </Field>
-            <Field label="Opening balance" hint="What the account holds today. For credit cards, enter what you owe as negative.">
+            <Field label={a9.openingBalance} hint={a9.openingBalanceHint}>
               <input name="openingBalance" inputMode="decimal" className="input" placeholder="0,00" />
             </Field>
-            <Field label="Opening date">
+            <Field label={a9.openingDate}>
               <input type="date" name="openingDate" className="input" defaultValue={user.today} />
             </Field>
           </div>
-          <SubmitButton>Create account</SubmitButton>
+          <SubmitButton>{a9.create}</SubmitButton>
         </form>
       </Card>
     </div>

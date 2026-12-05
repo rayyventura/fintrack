@@ -11,6 +11,9 @@ import { amount, back, firstError, formObject, isoDate, optionalAmount, optional
 import { categorise, loadCategoriseContext } from "../services/categorise";
 import { signedAmount } from "@/domain/ledger";
 import { parseQuickEntry } from "@/domain/quick-entry";
+import { getI18n } from "@/i18n/server";
+import { fmt } from "@/i18n/config";
+import { shortDate } from "@/domain/dates";
 
 function revalidateAll() {
   for (const p of ["/", "/transactions", "/accounts", "/budgets", "/reports", "/recurring"]) revalidatePath(p);
@@ -49,25 +52,26 @@ const txSchema = z.object({
 
 export async function createTransaction(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const returnTo = safeReturnTo(fd.get("returnTo"), "/transactions");
   const errPath = `/transactions/new?type=${encodeURIComponent(String(fd.get("type") ?? "expense"))}`;
   const parsed = txSchema.safeParse(formObject(fd));
-  if (!parsed.success) back(errPath, { error: firstError(parsed.error) });
+  if (!parsed.success) back(errPath, { error: firstError(parsed.error, m) });
   const d = parsed.data;
-  if (d.amount === 0) back(errPath, { error: "Amount must not be zero" });
+  if (d.amount === 0) back(errPath, { error: m.flash.amountZero });
 
   const account = await ownedAccount(user.id, d.accountId);
-  if (!account) back(errPath, { error: "Account not found" });
+  if (!account) back(errPath, { error: m.flash.accountNotFound });
   const db = getDb();
 
   if (d.type === "transfer") {
-    if (!d.toAccountId || d.toAccountId === d.accountId) back(errPath, { error: "Pick a different destination account" });
+    if (!d.toAccountId || d.toAccountId === d.accountId) back(errPath, { error: m.flash.pickOtherAccount });
     const to = await ownedAccount(user.id, d.toAccountId);
-    if (!to) back(errPath, { error: "Destination account not found" });
+    if (!to) back(errPath, { error: m.flash.destinationNotFound });
     const outAbs = Math.abs(d.amount);
     const inAbs = to.currency === account.currency ? outAbs : Math.abs(d.toAmount ?? 0);
     if (to.currency !== account.currency && !inAbs)
-      back(errPath, { error: `Enter the amount received in ${to.currency}` });
+      back(errPath, { error: fmt(m.flash.enterAmountReceived, { currency: to.currency }) });
     const groupId = crypto.randomUUID();
     const common = {
       userId: user.id,
@@ -122,18 +126,19 @@ export async function createTransaction(fd: FormData) {
     });
   }
   revalidateAll();
-  redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}notice=${encodeURIComponent("Transaction added")}`);
+  redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}notice=${encodeURIComponent(m.flash.transactionAdded)}`);
 }
 
 export async function quickAddTransaction(fd: FormData) {
   const user = await requireUser();
+  const { m, intl } = await getI18n();
   const returnTo = safeReturnTo(fd.get("returnTo"), "/transactions");
   const text = String(fd.get("text") ?? "").slice(0, 300);
   const accountId = String(fd.get("accountId") ?? "");
-  const entry = parseQuickEntry(text, user.today);
-  if (!entry) back(returnTo, { error: "Couldn't find an amount. Try: Dinner, €28.50, yesterday" });
+  const entry = parseQuickEntry(text, user.today, m.flash.quickEntry);
+  if (!entry) back(returnTo, { error: m.flash.noAmount });
   const account = await ownedAccount(user.id, accountId);
-  if (!account) back(returnTo, { error: "Pick an account for quick entry" });
+  if (!account) back(returnTo, { error: m.flash.pickQuickAccount });
   const ctx = await loadCategoriseContext(user.id);
   const c = categorise(ctx, { description: entry.description });
   await getDb().insert(transactions).values({
@@ -152,7 +157,7 @@ export async function quickAddTransaction(fd: FormData) {
     ruleId: c.ruleId,
   });
   revalidateAll();
-  back(returnTo, { notice: `Added “${entry.description}” on ${entry.occurredOn}` });
+  back(returnTo, { notice: fmt(m.flash.quickAdded, { description: entry.description, date: shortDate(entry.occurredOn, intl) }) });
 }
 
 const updateSchema = z.object({
@@ -171,10 +176,11 @@ const updateSchema = z.object({
 
 export async function updateTransaction(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const path = `/transactions/${id}`;
   const parsed = updateSchema.safeParse(formObject(fd));
-  if (!parsed.success) back(path, { error: firstError(parsed.error) });
+  if (!parsed.success) back(path, { error: firstError(parsed.error, m) });
   const d = parsed.data;
   const db = getDb();
   const [tx] = await db
@@ -182,7 +188,7 @@ export async function updateTransaction(fd: FormData) {
     .from(transactions)
     .where(and(eq(transactions.id, d.id), eq(transactions.userId, user.id)))
     .limit(1);
-  if (!tx) back("/transactions", { error: "Transaction not found" });
+  if (!tx) back("/transactions", { error: m.flash.transactionNotFound });
 
   if (tx.transferGroupId) {
     // Keep both legs consistent. Amount edits only for same-currency transfers.
@@ -208,7 +214,7 @@ export async function updateTransaction(fd: FormData) {
         .where(and(eq(transactions.id, leg.id), eq(transactions.userId, user.id)));
     }
   } else {
-    if (d.type === "transfer") back(path, { error: "Use “Link as transfer” to turn this into a transfer" });
+    if (d.type === "transfer") back(path, { error: m.flash.useLinkTransfer });
     const categoryChanged = (d.categoryId ?? null) !== (tx.categoryId ?? null);
     await db
       .update(transactions)
@@ -231,11 +237,12 @@ export async function updateTransaction(fd: FormData) {
       .where(and(eq(transactions.id, tx.id), eq(transactions.userId, user.id)));
   }
   revalidateAll();
-  back(path, { notice: "Saved" });
+  back(path, { notice: m.flash.saved });
 }
 
 export async function acceptSuggestion(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const returnTo = safeReturnTo(fd.get("returnTo"), `/transactions/${id}`);
   await getDb()
@@ -243,11 +250,12 @@ export async function acceptSuggestion(fd: FormData) {
     .set({ categorySource: "manual", updatedAt: new Date() })
     .where(and(eq(transactions.id, id), eq(transactions.userId, user.id)));
   revalidateAll();
-  back(returnTo, { notice: "Category confirmed" });
+  back(returnTo, { notice: m.flash.categoryConfirmed });
 }
 
 export async function deleteTransaction(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const db = getDb();
   const [tx] = await db
@@ -255,7 +263,7 @@ export async function deleteTransaction(fd: FormData) {
     .from(transactions)
     .where(and(eq(transactions.id, id), eq(transactions.userId, user.id)))
     .limit(1);
-  if (!tx) back("/transactions", { error: "Transaction not found" });
+  if (!tx) back("/transactions", { error: m.flash.transactionNotFound });
   if (tx.transferGroupId) {
     await db
       .delete(transactions)
@@ -264,12 +272,13 @@ export async function deleteTransaction(fd: FormData) {
     await db.delete(transactions).where(and(eq(transactions.id, tx.id), eq(transactions.userId, user.id)));
   }
   revalidateAll();
-  back("/transactions", { notice: tx.transferGroupId ? "Transfer deleted (both sides)" : "Transaction deleted" });
+  back("/transactions", { notice: tx.transferGroupId ? m.flash.transferDeleted : m.flash.transactionDeleted });
 }
 
 /** Links two existing opposite movements on different accounts as one transfer. */
 export async function linkAsTransfer(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const otherId = String(fd.get("otherId") ?? "");
   const path = `/transactions/${id}`;
@@ -278,23 +287,24 @@ export async function linkAsTransfer(fd: FormData) {
     .select()
     .from(transactions)
     .where(and(eq(transactions.userId, user.id), inArray(transactions.id, [id, otherId])));
-  if (legs.length !== 2) back(path, { error: "Transactions not found" });
+  if (legs.length !== 2) back(path, { error: m.flash.transactionsNotFound });
   const [a, b] = legs;
-  if (a.accountId === b.accountId) back(path, { error: "A transfer needs two different accounts" });
-  if (Math.sign(a.amountMinor) === Math.sign(b.amountMinor)) back(path, { error: "One side must be money out and the other money in" });
-  if (a.currency === b.currency && a.amountMinor + b.amountMinor !== 0) back(path, { error: "Amounts must match" });
-  if (a.transferGroupId || b.transferGroupId) back(path, { error: "One of these is already part of a transfer" });
+  if (a.accountId === b.accountId) back(path, { error: m.flash.transferTwoAccounts });
+  if (Math.sign(a.amountMinor) === Math.sign(b.amountMinor)) back(path, { error: m.flash.transferOpposite });
+  if (a.currency === b.currency && a.amountMinor + b.amountMinor !== 0) back(path, { error: m.flash.amountsMustMatch });
+  if (a.transferGroupId || b.transferGroupId) back(path, { error: m.flash.alreadyTransfer });
   const groupId = crypto.randomUUID();
   await db
     .update(transactions)
     .set({ type: "transfer", transferGroupId: groupId, categoryId: null, categorySource: null, ruleId: null, updatedAt: new Date() })
     .where(and(eq(transactions.userId, user.id), inArray(transactions.id, [a.id, b.id])));
   revalidateAll();
-  back(path, { notice: "Linked as a transfer. It no longer counts as income or spending." });
+  back(path, { notice: m.flash.linkedTransfer });
 }
 
 export async function unlinkTransfer(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const path = `/transactions/${id}`;
   const db = getDb();
@@ -303,7 +313,7 @@ export async function unlinkTransfer(fd: FormData) {
     .from(transactions)
     .where(and(eq(transactions.id, id), eq(transactions.userId, user.id)))
     .limit(1);
-  if (!tx?.transferGroupId) back(path, { error: "Not a transfer" });
+  if (!tx?.transferGroupId) back(path, { error: m.flash.notTransfer });
   await db
     .update(transactions)
     .set({
@@ -313,12 +323,13 @@ export async function unlinkTransfer(fd: FormData) {
     })
     .where(and(eq(transactions.userId, user.id), eq(transactions.transferGroupId, tx.transferGroupId)));
   revalidateAll();
-  back(path, { notice: "Transfer unlinked. Both sides are now regular transactions." });
+  back(path, { notice: m.flash.unlinkedTransfer });
 }
 
 /** Deletes a transaction identified as a duplicate of the one being viewed. */
 export async function resolveDuplicate(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const keepId = String(fd.get("keepId") ?? "");
   const dropId = String(fd.get("dropId") ?? "");
   const db = getDb();
@@ -327,7 +338,7 @@ export async function resolveDuplicate(fd: FormData) {
     .from(transactions)
     .where(and(eq(transactions.id, dropId), eq(transactions.userId, user.id), ne(transactions.id, keepId), isNull(transactions.transferGroupId)))
     .limit(1);
-  if (!drop) back(`/transactions/${keepId}`, { error: "Duplicate not found" });
+  if (!drop) back(`/transactions/${keepId}`, { error: m.flash.duplicateNotFound });
   // Keep the bank's identity on the survivor so future imports still dedupe.
   if (drop.importHash) {
     await db.delete(transactions).where(and(eq(transactions.id, drop.id), eq(transactions.userId, user.id)));
@@ -339,5 +350,5 @@ export async function resolveDuplicate(fd: FormData) {
     await db.delete(transactions).where(and(eq(transactions.id, drop.id), eq(transactions.userId, user.id)));
   }
   revalidateAll();
-  back(`/transactions/${keepId}`, { notice: "Duplicate removed" });
+  back(`/transactions/${keepId}`, { notice: m.flash.duplicateRemoved });
 }

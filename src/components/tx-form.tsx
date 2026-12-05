@@ -1,18 +1,20 @@
 import type { AccountWithBalance, CategoryRow } from "@/server/queries";
+import { getI18n } from "@/i18n/server";
 import { Field } from "./ui";
 import { SubmitButton } from "./submit-button";
 
-export function CategorySelect({ cats, defaultValue, name = "categoryId" }: { cats: CategoryRow[]; defaultValue?: string | null; name?: string }) {
+export async function CategorySelect({ cats, defaultValue, name = "categoryId" }: { cats: CategoryRow[]; defaultValue?: string | null; name?: string }) {
+  const { m } = await getI18n();
   const parents = cats.filter((c) => !c.parentId);
   const childrenOf = (id: string) => cats.filter((c) => c.parentId === id);
   const groups: { label: string; kind: string }[] = [
-    { label: "Expenses", kind: "expense" },
-    { label: "Income", kind: "income" },
-    { label: "Both", kind: "both" },
+    { label: m.categories.kinds.expensePlural, kind: "expense" },
+    { label: m.categories.kinds.income, kind: "income" },
+    { label: m.categories.kinds.both, kind: "both" },
   ];
   return (
     <select name={name} defaultValue={defaultValue ?? ""} className="input">
-      <option value="">Uncategorised</option>
+      <option value="">{m.common.uncategorised}</option>
       {groups.map((g) => {
         const ps = parents.filter((p) => p.kind === g.kind);
         if (!ps.length) return null;
@@ -21,7 +23,7 @@ export function CategorySelect({ cats, defaultValue, name = "categoryId" }: { ca
             {ps.flatMap((p) => [
               <option key={p.id} value={p.id}>{p.name}</option>,
               ...childrenOf(p.id).map((c) => (
-                <option key={c.id} value={c.id}>{`   ${p.name} › ${c.name}`}</option>
+                <option key={c.id} value={c.id}>{`   ${p.name} › ${c.name}`}</option>
               )),
             ])}
           </optgroup>
@@ -32,7 +34,7 @@ export function CategorySelect({ cats, defaultValue, name = "categoryId" }: { ca
 }
 
 /** Create form. Type-specific fields are labelled so it works without client JS. */
-export function NewTransactionForm({
+export async function NewTransactionForm({
   action,
   accounts,
   cats,
@@ -45,6 +47,8 @@ export function NewTransactionForm({
   today: string;
   defaults: { type?: string; accountId?: string; refundOfId?: string; description?: string };
 }) {
+  const { m } = await getI18n();
+  const f = m.tx.form;
   const type = defaults.type ?? "expense";
   const isTransfer = type === "transfer";
   return (
@@ -52,63 +56,70 @@ export function NewTransactionForm({
       <input type="hidden" name="type" value={type} />
       {defaults.refundOfId && <input type="hidden" name="refundOfId" value={defaults.refundOfId} />}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Amount">
+        <Field label={f.amount}>
           <input name="amount" inputMode="decimal" className="input !text-2xl !font-bold" placeholder="0,00" required autoFocus />
         </Field>
-        <Field label="Date">
+        <Field label={f.date}>
           <input type="date" name="occurredOn" defaultValue={today} className="input" required />
         </Field>
-        <Field label={isTransfer ? "From account" : "Account"}>
+        <Field label={isTransfer ? f.fromAccount : f.account}>
           <select name="accountId" defaultValue={defaults.accountId ?? accounts[0]?.id} className="input" required>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
           </select>
         </Field>
         {isTransfer ? (
-          <Field label="To account">
+          <Field label={f.toAccount}>
             <select name="toAccountId" defaultValue={accounts[1]?.id} className="input" required>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
             </select>
           </Field>
         ) : (
-          <Field label="Category" hint="Leave empty to let your rules decide">
+          <Field label={f.category} hint={f.categoryHint}>
             <CategorySelect cats={cats} />
           </Field>
         )}
         {isTransfer && (
-          <Field label="Amount received" hint="Only needed when the accounts use different currencies" className="sm:col-span-2">
-            <input name="toAmount" inputMode="decimal" className="input" placeholder="Same as amount" />
+          <Field label={f.amountReceived} hint={f.amountReceivedHint} className="sm:col-span-2">
+            <input name="toAmount" inputMode="decimal" className="input" placeholder={f.sameAsAmount} />
           </Field>
         )}
         {type === "adjustment" && (
-          <Field label="Direction">
+          <Field label={f.direction}>
             <select name="direction" className="input" defaultValue="in">
-              <option value="in">Increase balance</option>
-              <option value="out">Decrease balance</option>
+              <option value="in">{f.increase}</option>
+              <option value="out">{f.decrease}</option>
             </select>
           </Field>
         )}
-        <Field label="Description" className="sm:col-span-2">
-          <input name="description" defaultValue={defaults.description} className="input" placeholder={isTransfer ? "Move to savings" : "e.g. Lunch at Time Out Market"} required maxLength={300} />
+        <Field label={f.description} className="sm:col-span-2">
+          <input
+            name="description"
+            defaultValue={defaults.description}
+            className="input"
+            placeholder={isTransfer ? f.transferPlaceholder : f.descriptionPlaceholder}
+            required
+            maxLength={300}
+          />
         </Field>
         {!isTransfer && (
-          <Field label="Merchant" hint="Optional. We'll tidy it up from the description otherwise">
+          <Field label={f.merchant} hint={f.merchantHint}>
             <input name="merchantName" className="input" maxLength={120} />
           </Field>
         )}
-        <Field label="Status">
+        <Field label={f.status}>
           <select name="status" className="input" defaultValue="booked">
-            <option value="booked">Booked</option>
-            <option value="pending">Pending</option>
+            <option value="booked">{m.tx.statuses.booked}</option>
+            <option value="pending">{m.tx.statuses.pending}</option>
           </select>
         </Field>
-        <Field label="Tags" hint="Comma separated">
-          <input name="tags" className="input" placeholder="holiday, work" />
+        <Field label={f.tags} hint={f.tagsHint}>
+          <input name="tags" className="input" placeholder={f.tagsPlaceholder} />
         </Field>
-        <Field label="Notes" className="sm:col-span-2">
+        <Field label={f.notes} className="sm:col-span-2">
           <textarea name="notes" rows={2} className="input !h-auto py-3" maxLength={2000} />
         </Field>
       </div>
-      <SubmitButton>{isTransfer ? "Save transfer" : "Save transaction"}</SubmitButton>
+      <SubmitButton>{isTransfer ? f.saveTransfer : f.saveTransaction}</SubmitButton>
     </form>
   );
 }

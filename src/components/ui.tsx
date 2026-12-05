@@ -1,18 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatMoney } from "@/domain/money";
+import { getI18n } from "@/i18n/server";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: ReactNode; action?: ReactNode; back?: string }) {
+export async function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: ReactNode; action?: ReactNode; back?: string }) {
+  const { m } = back ? await getI18n() : { m: null };
   return (
     <header className="mb-5 flex items-end justify-between gap-4">
       <div className="min-w-0">
-        {back && (
+        {back && m && (
           <Link href={back} className="mb-2 inline-flex text-sm font-medium text-muted hover:text-ink">
-            ← Back
+            ← {m.common.back}
           </Link>
         )}
         {title && <h1 className="truncate text-[28px] font-bold leading-tight tracking-tight">{title}</h1>}

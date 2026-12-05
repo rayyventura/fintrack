@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseAmountToMinor } from "@/domain/money";
 import { isValidIsoDate } from "@/domain/dates";
+import type { Messages } from "@/i18n/messages";
 
 /** Redirects back with a flash message. Never returns. */
 export function back(path: string, params: { error?: string; notice?: string }): never {
@@ -38,20 +39,20 @@ export const optionalUuid = z
   .transform((s) => (s ? s : null))
   .pipe(z.string().uuid().nullable());
 
-export const isoDate = z.string().refine(isValidIsoDate, "Invalid date");
+export const isoDate = z.string().refine(isValidIsoDate, "invalidDate");
 export const optionalIsoDate = z
   .string()
   .optional()
   .nullable()
   .transform((s) => (s ? s : null))
-  .refine((s) => s === null || isValidIsoDate(s), "Invalid date");
+  .refine((s) => s === null || isValidIsoDate(s), "invalidDate");
 
 export const amount = z
   .string()
   .transform((s, ctx) => {
     const v = parseAmountToMinor(s);
     if (v === null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid amount" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalidAmount" });
       return z.NEVER;
     }
     return v;
@@ -65,7 +66,7 @@ export const optionalAmount = z
     if (!s || !s.trim()) return null;
     const v = parseAmountToMinor(s);
     if (v === null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid amount" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalidAmount" });
       return z.NEVER;
     }
     return v;
@@ -77,7 +78,21 @@ export function formObject(fd: FormData): Record<string, string> {
   return o;
 }
 
-export function firstError(err: z.ZodError): string {
+/** First validation problem as "Field: message", in the current UI language. */
+export function firstError(err: z.ZodError, m: Messages): string {
   const i = err.issues[0];
-  return i ? `${i.path.join(".") || "Form"}: ${i.message}` : "Invalid input";
+  if (!i) return m.errors.invalidInput;
+  const errors = m.errors as Record<string, string>;
+  const fields = m.fields as Record<string, string>;
+  const msg =
+    errors[i.message]
+      ? errors[i.message]
+      : i.code === "too_small"
+        ? m.errors.required
+        : i.code === "too_big"
+          ? m.errors.tooLong
+          : m.errors.invalidValue;
+  const key = String(i.path[0] ?? "");
+  const label = fields[key] ?? key;
+  return label ? `${label}: ${msg}` : msg;
 }

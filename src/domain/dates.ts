@@ -40,9 +40,14 @@ export function isValidIsoDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-export function formatDateLabel(iso: string, today: string, locale = "en-GB"): string {
-  if (iso === today) return "Today";
-  if (iso === addDays(today, -1)) return "Yesterday";
+export function formatDateLabel(
+  iso: string,
+  today: string,
+  locale = "en-GB",
+  labels: { today: string; yesterday: string } = { today: "Today", yesterday: "Yesterday" },
+): string {
+  if (iso === today) return labels.today;
+  if (iso === addDays(today, -1)) return labels.yesterday;
   const d = new Date(`${iso}T00:00:00Z`);
   const sameYear = iso.slice(0, 4) === today.slice(0, 4);
   return new Intl.DateTimeFormat(locale, {
@@ -55,7 +60,20 @@ export function formatDateLabel(iso: string, today: string, locale = "en-GB"): s
 }
 
 export function monthLabel(month: string, locale = "en-GB"): string {
-  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" }).format(
+  const label = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" }).format(
     new Date(`${month}-01T00:00:00Z`),
   );
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Short month name ("Dec", "dez"), for chart axes. */
+export function shortMonthLabel(month: string, locale = "en-GB"): string {
+  const label = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "short" }).format(new Date(`${month}-01T00:00:00Z`));
+  return label.replace(".", "");
+}
+
+/** Compact date for lists: "5 dez 2026" / "5 Dec 2026". */
+export function shortDate(iso: string, locale = "en-GB"): string {
+  const [y, m, d] = iso.split("-");
+  return `${Number(d)} ${shortMonthLabel(`${y}-${m}`, locale)} ${y}`;
 }

@@ -7,6 +7,8 @@ import { getDb } from "../db";
 import { ACCOUNT_TYPES, financialAccounts } from "../db/schema";
 import { requireUser } from "../session";
 import { back, firstError, formObject, optionalAmount, optionalIsoDate, requiredStr } from "../form";
+import { getI18n } from "@/i18n/server";
+import { fmt } from "@/i18n/config";
 
 const schema = z.object({
   name: requiredStr(80),
@@ -15,7 +17,7 @@ const schema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Use a 3-letter currency code")
+    .regex(/^[A-Z]{3}$/, "currencyCode")
     .default("EUR"),
   openingBalance: optionalAmount,
   openingDate: optionalIsoDate,
@@ -27,8 +29,9 @@ function revalidate() {
 
 export async function createAccount(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const parsed = schema.safeParse(formObject(fd));
-  if (!parsed.success) back("/accounts", { error: firstError(parsed.error) });
+  if (!parsed.success) back("/accounts", { error: firstError(parsed.error, m) });
   const d = parsed.data;
   await getDb().insert(financialAccounts).values({
     userId: user.id,
@@ -39,15 +42,16 @@ export async function createAccount(fd: FormData) {
     openingDate: d.openingDate,
   });
   revalidate();
-  back("/accounts", { notice: `Account “${d.name}” created` });
+  back("/accounts", { notice: fmt(m.flash.accountCreated, { name: d.name }) });
 }
 
 export async function updateAccount(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const path = `/accounts/${id}`;
   const parsed = schema.omit({ currency: true }).safeParse(formObject(fd));
-  if (!parsed.success) back(path, { error: firstError(parsed.error) });
+  if (!parsed.success) back(path, { error: firstError(parsed.error, m) });
   const d = parsed.data;
   await getDb()
     .update(financialAccounts)
@@ -61,16 +65,17 @@ export async function updateAccount(fd: FormData) {
     })
     .where(and(eq(financialAccounts.id, id), eq(financialAccounts.userId, user.id)));
   revalidate();
-  back(path, { notice: "Account saved" });
+  back(path, { notice: m.flash.accountSaved });
 }
 
 export async function deleteAccount(fd: FormData) {
   const user = await requireUser();
+  const { m } = await getI18n();
   const id = String(fd.get("id") ?? "");
-  if (fd.get("confirm") !== "on") back(`/accounts/${id}`, { error: "Tick the confirmation box to delete" });
+  if (fd.get("confirm") !== "on") back(`/accounts/${id}`, { error: m.flash.confirmTick });
   await getDb()
     .delete(financialAccounts)
     .where(and(eq(financialAccounts.id, id), eq(financialAccounts.userId, user.id)));
   revalidate();
-  back("/accounts", { notice: "Account and its transactions deleted" });
+  back("/accounts", { notice: m.flash.accountDeleted });
 }
