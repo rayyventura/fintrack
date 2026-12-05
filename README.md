@@ -20,7 +20,7 @@ Built with Next.js 15 (App Router, Server Actions), TypeScript, PostgreSQL (Neon
    | `AUTH_SECRET` | output of `openssl rand -base64 32` |
    | `AUTH_GITHUB_ID` | OAuth app client ID |
    | `AUTH_GITHUB_SECRET` | OAuth app client secret |
-   | `ALLOWED_EMAILS` | your GitHub email(s), comma separated. **Set this**, otherwise anyone with a GitHub account can sign up. |
+   | `ALLOWED_GITHUB_USERS` | your GitHub username(s), comma separated. **Set this** (or `ALLOWED_EMAILS`), otherwise anyone with a GitHub account can sign up. |
 
 5. **Deploy** (or *Redeploy*). The build runs `scripts/migrate.mjs` first, which applies any new SQL files in `migrations/` once, then builds the app.
 6. Open the site, sign in with GitHub, and add your first account.
