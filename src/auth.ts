@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import GitHub from "next-auth/providers/github";
+import Google from "next-auth/providers/google";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { getDb } from "@/server/db";
 import { authAccounts, sessions, users, verificationTokens } from "@/server/db/schema";
@@ -11,6 +12,9 @@ function envList(name: string): string[] {
     .filter(Boolean);
 }
 
+/** Google is enabled only when its credentials are configured. */
+export const googleEnabled = !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+
 export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   adapter: DrizzleAdapter(getDb(), {
     usersTable: users,
@@ -18,7 +22,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
     sessionsTable: sessions,
     verificationTokensTable: verificationTokens,
   }),
-  providers: [GitHub],
+  // Same verified email via GitHub or Google = one account. Safe because sign-in is allow-listed.
+  providers: [
+    GitHub({ allowDangerousEmailAccountLinking: true }),
+    ...(googleEnabled ? [Google({ allowDangerousEmailAccountLinking: true })] : []),
+  ],
   session: { strategy: "database", maxAge: 30 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
   pages: { signIn: "/signin", error: "/signin" },
   trustHost: true,
