@@ -106,7 +106,7 @@ export default async function TransactionPage({
       <Flash error={first(sp.error)} notice={first(sp.notice)} />
 
       <section className="-mt-4 flex flex-col items-center text-center">
-        <Avatar label={title} color={isTransfer ? "#4e5bf2" : (category?.color ?? undefined)} size={64} />
+        <Avatar label={title} color={isTransfer ? "#00a3e0" : (category?.color ?? undefined)} size={64} />
         <p className="mt-3 text-[34px] font-bold tracking-tight">
           <Money minor={tx.amountMinor} currency={tx.currency} locale={user.locale} signed colored={!isTransfer} />
         </p>

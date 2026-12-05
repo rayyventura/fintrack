@@ -162,7 +162,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
                 {parents.filter((p) => !p.isArchived).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </Field>
-            <Field label={cm.colour}><input type="color" name="color" defaultValue="#4e5bf2" className="input !p-1" /></Field>
+            <Field label={cm.colour}><input type="color" name="color" defaultValue="#00a3e0" className="input !p-1" /></Field>
             <div className="sm:col-span-2"><SubmitButton>{cm.add}</SubmitButton></div>
           </form>
         </details>

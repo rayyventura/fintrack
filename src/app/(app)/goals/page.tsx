@@ -97,7 +97,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           <Field label={gm.name}><input name="name" className="input" placeholder={gm.namePlaceholder} required maxLength={80} /></Field>
           <Field label={gm.target}><input name="amount" inputMode="decimal" className="input" placeholder="5000" required /></Field>
           <Field label={gm.targetDate} hint={m.common.optional}><input type="date" name="targetDate" className="input" /></Field>
-          <div><SubmitButton>{gm.create}</SubmitButton></div>
+          <div className="sm:col-span-3"><SubmitButton>{gm.create}</SubmitButton></div>
         </form>
       </Card>
     </div>
