@@ -273,9 +273,13 @@ export const pt = {
   guide: {
     title: "Primeiros passos",
     progress: "{done} de {total} concluídos",
-    allDone: "Tudo pronto! Você configurou o fintrack inteiro.",
-    hide: "Ocultar guia",
+    progressWithSkipped: "{done} de {total} concluídos · {skipped} pulados",
+    allDone: "Tudo pronto! Você passou por todo o guia.",
+    hide: "Pular guia",
     done: "Feito",
+    skipped: "Pulado",
+    skipStep: "Pular este passo",
+    undoSkip: "Desfazer",
     whereLabel: "Onde clicar",
     steps: {
       account: {

@@ -7,6 +7,7 @@ import { getDb } from "./db";
 import { categories, userSettings } from "./db/schema";
 import { DEFAULT_CATEGORIES } from "@/domain/default-categories";
 import { todayIn } from "@/domain/dates";
+import { isGuideStep, type GuideStep } from "@/domain/guide";
 import { getLocale } from "@/i18n/server";
 import { postDueSchedules } from "./services/recurring";
 
@@ -20,6 +21,7 @@ export interface CurrentUser {
   currency: string;
   today: string;
   guideDismissed: boolean;
+  guideSkipped: GuideStep[];
 }
 
 /**
@@ -53,6 +55,7 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
     currency: settings.currency,
     today,
     guideDismissed: !!settings.guideDismissedAt,
+    guideSkipped: (settings.guideSkipped ?? []).filter(isGuideStep),
   };
 });
 

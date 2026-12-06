@@ -271,9 +271,13 @@ export const en: Messages = {
   guide: {
     title: "Getting started",
     progress: "{done} of {total} done",
-    allDone: "All set! You've set up the whole of fintrack.",
-    hide: "Hide guide",
+    progressWithSkipped: "{done} of {total} done · {skipped} skipped",
+    allDone: "All set! You've gone through the whole guide.",
+    hide: "Skip guide",
     done: "Done",
+    skipped: "Skipped",
+    skipStep: "Skip this step",
+    undoSkip: "Undo skip",
     whereLabel: "Where to click",
     steps: {
       account: {

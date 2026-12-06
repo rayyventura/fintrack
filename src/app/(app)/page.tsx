@@ -28,7 +28,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     user.guideDismissed ? Promise.resolve(null) : guideProgress(user.id),
     listConnections(user.id),
   ]);
-  const guide = progress ? <Guide progress={progress} m={m.guide} /> : null;
+  const guide = progress ? <Guide progress={progress} skipped={user.guideSkipped} m={m.guide} /> : null;
   const home = accounts.filter((a) => a.currency === user.currency);
   const other = accounts.filter((a) => a.currency !== user.currency);
   const total = home.reduce((s, a) => s + a.balance, 0);

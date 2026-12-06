@@ -68,6 +68,7 @@ export const userSettings = pgTable("user_settings", {
   locale: text("locale").notNull().default("pt-PT"),
   currency: char("currency", { length: 3 }).notNull().default("EUR"),
   guideDismissedAt: timestamp("guide_dismissed_at", { withTimezone: true, mode: "date" }),
+  guideSkipped: text("guide_skipped").array().notNull().default(sql`'{}'::text[]`),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
