@@ -13,7 +13,7 @@ const INSTRUCTIONS =
   "When the user mentions spending or receiving money, record it with add_transaction and always set the category yourself: " +
   "infer it from the merchant and the context of the message (what was bought, where, why), choosing the closest of the user's own categories. " +
   "If add_transaction comes back with needs_category, pick from category_options and call set_category straight away. " +
-  "For salaries, rent and subscriptions that repeat, use add_recurring. Confirm what you recorded, including the category, in the user's language, so they can correct it.";
+  "For salaries, rent and subscriptions that repeat, use add_recurring. For monthly spending limits use set_budget; if no category fits, create one with create_category first. Confirm what you recorded, including the category, in the user's language, so they can correct it.";
 
 type Id = string | number | null;
 interface RpcRequest {

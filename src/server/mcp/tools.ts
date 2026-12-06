@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "../db";
-import { CADENCES, financialAccounts, recurringSchedules, transactions, userSettings, type Cadence } from "../db/schema";
+import { CADENCES, budgets, categories, financialAccounts, recurringSchedules, transactions, userSettings, type Cadence } from "../db/schema";
 import { listAccountsWithBalances, listCategories, listSchedules, listTransactions, type CategoryRow, type TxFilters } from "../queries";
 import { monthOverview } from "../analytics";
 import { categorise, loadCategoriseContext } from "../services/categorise";
@@ -420,6 +420,91 @@ export const TOOLS: ToolDef[] = [
       return {
         created: { id: row.id, name, kind, amount: minorToDecimal(abs), cadence, next_date: nextDue, account: account.name, category: cat?.name ?? null, auto_post: autoPost },
         transactions_posted_now: posted,
+      };
+    },
+  },
+  {
+    name: "create_category",
+    title: "Create a category",
+    description:
+      "Creates a category (optionally under a parent, shown as 'Parent > Child'). Use it when nothing in the user's list fits, " +
+      "or when the user asks for a new one. If a category with the same name and parent already exists, it is returned instead of duplicated.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "e.g. 'Família', 'Personal interests'" },
+        kind: { type: "string", enum: ["expense", "income", "both"], description: "Default expense" },
+        parent: { type: "string", description: "Optional parent category name or id" },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    annotations: { idempotentHint: true },
+    async run(ctx, args) {
+      const name = requireStr(args, "name", 60);
+      const kindArg = str(args, "kind") ?? "expense";
+      if (kindArg !== "expense" && kindArg !== "income" && kindArg !== "both") throw new ToolError("kind must be expense, income or both");
+      const cats = await listCategories(ctx.userId);
+      const parentRef = str(args, "parent", 120);
+      const parent = parentRef ? await resolveCategory(ctx, parentRef, cats) : null;
+      if (parent?.parentId) throw new ToolError("Categories go two levels deep at most; pick a top-level parent.");
+      const existing = cats.find((c) => normalizeText(c.name) === normalizeText(name) && (c.parentId ?? null) === (parent?.id ?? null));
+      if (existing) return { existing: { id: existing.id, name: categoryLabel(existing, cats), kind: existing.kind } };
+      const [row] = await getDb()
+        .insert(categories)
+        .values({ userId: ctx.userId, name, kind: parent?.kind ?? kindArg, parentId: parent?.id ?? null })
+        .returning();
+      revalidatePath("/categories");
+      revalidate();
+      return { created: { id: row.id, name: parent ? `${parent.name} > ${row.name}` : row.name, kind: row.kind } };
+    },
+  },
+  {
+    name: "set_budget",
+    title: "Set a monthly budget",
+    description:
+      "Sets the monthly spending limit for one expense category. If the category already has an active budget, its amount is updated instead of adding a second one. " +
+      "The user gets an alert at alert_pct (default 80%).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        category: { type: "string", description: "Category name, 'Parent > Child', or id" },
+        amount: { type: "number", exclusiveMinimum: 0, description: "Monthly limit, e.g. 250" },
+        alert_pct: { type: "integer", minimum: 1, maximum: 100, description: "Default 80" },
+        start_month: { type: "string", description: "YYYY-MM. Defaults to this month." },
+      },
+      required: ["category", "amount"],
+      additionalProperties: false,
+    },
+    annotations: { idempotentHint: true },
+    async run(ctx, args) {
+      const cats = await listCategories(ctx.userId);
+      const cat = (await resolveCategory(ctx, requireStr(args, "category", 120), cats))!;
+      if (cat.kind === "income") throw new ToolError(`"${categoryLabel(cat, cats)}" is an income category; budgets are for spending.`);
+      const abs = amountArg(args);
+      const pctRaw = args.alert_pct === undefined ? 80 : Number(args.alert_pct);
+      if (!Number.isInteger(pctRaw) || pctRaw < 1 || pctRaw > 100) throw new ToolError("alert_pct must be a whole number from 1 to 100");
+      const sm = str(args, "start_month", 7);
+      if (sm && !/^\d{4}-(0[1-9]|1[0-2])$/.test(sm)) throw new ToolError("start_month must look like 2026-12");
+      const startsOn = `${sm ?? monthKey(ctx.today)}-01`;
+      const db = getDb();
+      const [active] = await db
+        .select()
+        .from(budgets)
+        .where(and(eq(budgets.userId, ctx.userId), eq(budgets.categoryId, cat.id), isNull(budgets.endsOn)))
+        .limit(1);
+      const label = categoryLabel(cat, cats);
+      if (active) {
+        await db
+          .update(budgets)
+          .set({ amountMinor: abs, alertThresholdPct: pctRaw })
+          .where(and(eq(budgets.id, active.id), eq(budgets.userId, ctx.userId)));
+      } else {
+        await db.insert(budgets).values({ userId: ctx.userId, categoryId: cat.id, amountMinor: abs, alertThresholdPct: pctRaw, startsOn });
+      }
+      revalidate();
+      return {
+        [active ? "updated" : "created"]: { category: label, monthly_limit: minorToDecimal(abs), alert_pct: pctRaw, starts: active?.startsOn ?? startsOn },
       };
     },
   },
