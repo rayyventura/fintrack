@@ -1,5 +1,5 @@
 import "server-only";
-import { TOOLS, ToolError, toolContext } from "./tools";
+import { TOOLS, ToolError, toolContext, toolsFor } from "./tools";
 
 /**
  * Minimal MCP server over Streamable HTTP (JSON responses, no SSE, stateless).
@@ -10,8 +10,10 @@ const SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "fintrack", title: "fintrack", version: "1.0.0" };
 const INSTRUCTIONS =
   "fintrack is the user's personal finance tracker (EUR, Portugal). Call get_overview first to learn today's date and account names. " +
-  "When the user mentions spending or receiving money, record it with add_transaction and pick the best category from list_categories. " +
-  "For salaries, rent and subscriptions that repeat, use add_recurring. Confirm what you recorded in the user's language.";
+  "When the user mentions spending or receiving money, record it with add_transaction and always set the category yourself: " +
+  "infer it from the merchant and the context of the message (what was bought, where, why), choosing the closest of the user's own categories. " +
+  "If add_transaction comes back with needs_category, pick from category_options and call set_category straight away. " +
+  "For salaries, rent and subscriptions that repeat, use add_recurring. Confirm what you recorded, including the category, in the user's language, so they can correct it.";
 
 type Id = string | number | null;
 interface RpcRequest {
@@ -47,7 +49,7 @@ export async function handleRpc(msg: unknown, userId: string): Promise<object | 
       return ok(id, {});
     case "tools/list":
       return ok(id, {
-        tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({
+        tools: (await toolsFor(userId)).map(({ name, title, description, inputSchema, annotations }) => ({
           name,
           title,
           description,

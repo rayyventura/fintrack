@@ -93,6 +93,17 @@ async function resolveCategory(ctx: Ctx, ref: string | undefined, cats?: Categor
   return hit;
 }
 
+/** Which category kinds fit a transaction type: refunds go back into expense categories. */
+function kindsFor(type: "expense" | "income" | "refund"): string[] {
+  return type === "income" ? ["income", "both"] : ["expense", "both"];
+}
+
+/** Category labels ('Parent > Child') that fit a transaction type, for hints and errors. */
+function categoryOptions(cats: CategoryRow[], type: "expense" | "income" | "refund"): string[] {
+  const kinds = kindsFor(type);
+  return cats.filter((c) => kinds.includes(c.kind)).map((c) => categoryLabel(c, cats));
+}
+
 function revalidate() {
   for (const p of ["/", "/transactions", "/accounts", "/budgets", "/reports", "/recurring"]) revalidatePath(p);
 }
@@ -156,7 +167,9 @@ export const TOOLS: ToolDef[] = [
     title: "Add a transaction",
     description:
       "Records an expense, income or refund. Amount is a positive number in the account's currency (the type decides the sign). " +
-      "Set `category` to the best match from list_categories; if you leave it empty, fintrack's own rules and history categorise it. " +
+      "Always set `category` yourself: infer it from the merchant and the context of the user's message (e.g. 'Uber' or 'gasolina' → transport, " +
+      "'jantar' or 'almoço fora' → restaurants, 'Continente' or 'Pingo Doce' → groceries), using the most specific subcategory from the user's own list. " +
+      "Only leave it empty when nothing fits; then fintrack's rules and history try, and the result tells you if it is still uncategorised. " +
       "Dates are YYYY-MM-DD; resolve words like 'yesterday' or 'ontem' using today's date from get_overview. The user may write in Portuguese or English.",
     inputSchema: {
       type: "object",
@@ -183,6 +196,11 @@ export const TOOLS: ToolDef[] = [
       const account = await resolveAccount(ctx, str(args, "account", 120));
       const cats = await listCategories(ctx.userId);
       const cat = await resolveCategory(ctx, str(args, "category", 120), cats);
+      if (cat && !kindsFor(type).includes(cat.kind)) {
+        throw new ToolError(
+          `"${categoryLabel(cat, cats)}" is a ${cat.kind} category and can't be used for a ${type}. Pick one of: ${categoryOptions(cats, type).join(", ")}`,
+        );
+      }
       const c = categorise(await loadCategoriseContext(ctx.userId), {
         description,
         merchantName: str(args, "merchant", 120) ?? null,
@@ -210,7 +228,15 @@ export const TOOLS: ToolDef[] = [
         .returning();
       revalidate();
       const catRow = cats.find((x) => x.id === row.categoryId);
-      return { created: txView(row, { account: account.name, category: catRow ? categoryLabel(catRow, cats) : null }) };
+      const created = txView(row, { account: account.name, category: catRow ? categoryLabel(catRow, cats) : null });
+      if (catRow) return { created };
+      // Still uncategorised: hand the model the options so it can fix it in one call.
+      return {
+        created,
+        needs_category: true,
+        hint: "Saved without a category. Pick the best fit from category_options based on the user's message and call set_category with this transaction id.",
+        category_options: categoryOptions(cats, type),
+      };
     },
   },
   {
@@ -354,7 +380,7 @@ export const TOOLS: ToolDef[] = [
         cadence: { type: "string", enum: [...CADENCES] },
         next_date: { type: "string", description: "YYYY-MM-DD of the next occurrence" },
         account: { type: "string", description: "Needed for auto_post. Defaults to the main current account." },
-        category: { type: "string" },
+        category: { type: "string", description: "Infer it from the name, e.g. 'Netflix' → subscriptions, 'Salário' → salary" },
         auto_post: { type: "boolean", description: "Default true" },
       },
       required: ["kind", "name", "amount", "cadence", "next_date"],
@@ -369,7 +395,11 @@ export const TOOLS: ToolDef[] = [
       const abs = amountArg(args);
       const nextDue = dateArg(args, "next_date", ctx);
       const account = await resolveAccount(ctx, str(args, "account", 120));
-      const cat = await resolveCategory(ctx, str(args, "category", 120));
+      const cats = await listCategories(ctx.userId);
+      const cat = await resolveCategory(ctx, str(args, "category", 120), cats);
+      if (cat && !kindsFor(kind).includes(cat.kind)) {
+        throw new ToolError(`"${categoryLabel(cat, cats)}" is a ${cat.kind} category. Pick one of: ${categoryOptions(cats, kind).join(", ")}`);
+      }
       const autoPost = args.auto_post !== false;
       const [row] = await getDb()
         .insert(recurringSchedules)
@@ -451,4 +481,33 @@ export async function toolContext(userId: string): Promise<Ctx> {
   const [s] = await getDb().select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
   const timezone = s?.timezone ?? "Europe/Lisbon";
   return { userId, today: todayIn(timezone), currency: s?.currency ?? "EUR" };
+}
+
+/**
+ * The tool list for one user, with their own category names written into the
+ * `category` field descriptions, so the model can categorise straight from the
+ * conversation without a separate list_categories call.
+ */
+export async function toolsFor(userId: string): Promise<ToolDef[]> {
+  const cats = await listCategories(userId);
+  if (!cats.length) return TOOLS;
+  const label = (kinds: string[]) => cats.filter((c) => kinds.includes(c.kind)).map((c) => categoryLabel(c, cats)).join("; ");
+  const expense = label(["expense", "both"]);
+  const income = label(["income", "both"]);
+  const withCategories = (t: ToolDef): ToolDef => {
+    const props = t.inputSchema.properties;
+    if (!props.category || (t.name !== "add_transaction" && t.name !== "add_recurring")) return t;
+    const base = (props.category as { description?: string }).description ?? "Category name, 'Parent > Child', or id";
+    return {
+      ...t,
+      inputSchema: {
+        ...t.inputSchema,
+        properties: {
+          ...props,
+          category: { type: "string", description: `${base}. Expense categories: ${expense}. Income categories: ${income}.` },
+        },
+      },
+    };
+  };
+  return TOOLS.map(withCategories);
 }
