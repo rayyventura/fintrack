@@ -15,7 +15,7 @@ const STEPS = [
   { key: "budget", href: "/budgets", Icon: PieIcon },
   { key: "rule", href: "/categories", Icon: TagIcon },
   { key: "claude", href: "/settings#claude", Icon: SparkIcon },
-] as const satisfies readonly { key: GuideStep }[];
+] as const satisfies readonly { key: GuideStep; href: string; Icon: unknown }[];
 
 type Status = "done" | "skipped" | "todo";
 
