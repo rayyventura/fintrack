@@ -10,6 +10,8 @@ import { todayIn } from "@/domain/dates";
 import { isGuideStep, type GuideStep } from "@/domain/guide";
 import { getLocale } from "@/i18n/server";
 import { postDueSchedules } from "./services/recurring";
+import { after } from "next/server";
+import { BACKGROUND_INTERVAL_MS, syncUser } from "./banking/sync";
 
 export interface CurrentUser {
   id: string;
@@ -44,6 +46,14 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   } catch (err) {
     // Never block the app on this; the next request will try again.
     console.error("[recurring] auto-post failed", err);
+  }
+  // Bank sync runs after the response is sent, at most every few hours per bank.
+  try {
+    after(() =>
+      syncUser(id, BACKGROUND_INTERVAL_MS).catch((err) => console.error("[bank] background sync failed", err)),
+    );
+  } catch {
+    // Outside a request scope (e.g. tests): skip.
   }
   return {
     id,

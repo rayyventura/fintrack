@@ -4,7 +4,7 @@ A personal finance tracker for Portugal: accounts, transactions, transfers, budg
 
 Built with Next.js 15 (App Router, Server Actions), TypeScript, PostgreSQL (Neon), Drizzle ORM, Auth.js and Tailwind CSS v4. Deployed on Vercel.
 
-**Status:** Phases 1 and 2 of the implementation plan. Bank sync (Phase 3) isn't built yet; CSV import covers Revolut and Wise statements in the meantime.
+**Status:** Phases 1 and 2, plus bank sync (Phase 3) through Enable Banking. CSV import still covers Revolut and Wise statements.
 
 ## Deploy to Vercel (about 10 minutes)
 
@@ -103,11 +103,29 @@ Adding a schema change: add `migrations/0002_something.sql` and mirror the colum
 - Every read and write filters by the session's user id on the server; ids from the browser are never trusted on their own.
 - Server Actions get Next.js's built-in origin check (CSRF protection). Security headers are set in `next.config.ts`.
 - CSV export neutralises spreadsheet formula injection. Regex rules are length-limited.
-- No bank credentials are ever stored. When bank sync arrives it will go through an Open Banking provider behind an adapter interface.
+- No bank credentials are ever stored. Bank sync goes through Enable Banking (read-only PSD2 consent); its session ids are encrypted at rest.
 - Delete everything you own from *Settings → Delete all my data*.
 
 This isn't a legal or regulatory assessment; check GDPR obligations before letting other people use it.
 
-## Next up (Phase 3)
+## Bank sync (Enable Banking)
 
-Open Banking provider evaluation (Enable Banking, GoCardless Bank Account Data, Tink) for Revolut and Wise in Portugal, consent lifecycle, background sync. The schema already has `provider_transaction_id` with a per-account unique index ready for it.
+Read-only PSD2 account information through [Enable Banking](https://enablebanking.com). Their free *restricted mode* covers your own linked accounts, which is enough for personal use; letting other people connect their banks needs a contract with them.
+
+**Setup**
+
+1. Create an account at enablebanking.com and a **production** application. Generate the key pair there and keep the private key.
+2. Add `https://<your-domain>/api/bank/callback` to the application's redirect URLs.
+3. Activate the app by linking your own accounts in the control panel (restricted mode).
+4. In Vercel set `ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PRIVATE_KEY`, `BANK_ENCRYPTION_KEY` (`openssl rand -base64 32`) and `CRON_SECRET` (`openssl rand -hex 32`), then redeploy.
+5. In the app open *More → Bank connections*, pick your bank and approve access in your bank's app. A single fintrack account named like the bank (e.g. "Novo Banco") is linked automatically; otherwise choose the account and the date to import from.
+
+**How it works**
+
+- PSD2 has no bank webhooks, so sync is pull-based: a daily Vercel Cron (`/api/cron/bank-sync`), a background sync when you open the app (at most every 8 hours per bank, after the response is sent), and a *Sync now* button (at most every 15 minutes). Banks cap unattended reads at about 4 per day.
+- Only **booked** transactions are imported. Each one is keyed by the bank's transaction id (or a deterministic hash when a bank sends none), with a unique index, so re-reading an overlapping window never duplicates anything.
+- Nothing before the account's *Import from* date is imported, so the opening balance is never counted twice.
+- Reconciliation: a bank row that matches a manual entry or CSV import (same amount, within 3 days) is merged into it. A row that matches an auto-posted recurring entry (same sign, amount within 5%, within 5 days) replaces its amount with the real one. If the bank row arrives first, the recurring schedule adopts it instead of posting a duplicate.
+- Session ids and account uids are encrypted with AES-256-GCM. The Enable Banking private key only lives in environment variables. Disconnecting, or deleting your data, ends the consent at the bank.
+- Consents last up to 180 days; the page warns 14 days before and offers *Reconnect*, which keeps each account's link and sync position.
+
