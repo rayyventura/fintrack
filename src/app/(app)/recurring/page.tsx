@@ -1,4 +1,5 @@
 import { requireUser } from "@/server/session";
+import { MoneyInput } from "@/components/money-input";
 import { ledgerBetween, listAccountsWithBalances, listCategories, listDismissedRecurring, listSchedules } from "@/server/queries";
 import { confirmRecurring, createSchedule, deleteSchedule, dismissRecurring, setScheduleAutoPost, toggleSchedule } from "@/server/actions/planning";
 import { Badge, Card, Empty, Field, Flash, Money, PageHeader, first } from "@/components/ui";
@@ -128,7 +129,7 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
             <input name="name" className="input" placeholder={rm.namePlaceholder} required maxLength={80} />
           </Field>
           <Field label={m.tx.form.amount}>
-            <input name="amount" inputMode="decimal" className="input" placeholder="0,00" required />
+            <MoneyInput name="amount" currency={user.currency} required />
           </Field>
           <Field label={rm.cadence}>
             <select name="cadence" className="input" defaultValue="monthly">

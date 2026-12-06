@@ -251,6 +251,47 @@ export const pt = {
     recent: "Recentes",
     addOne: "Adicionar uma",
   },
+  guide: {
+    title: "Primeiros passos",
+    progress: "{done} de {total} concluídos",
+    allDone: "Tudo pronto! Você configurou o fintrack inteiro.",
+    hide: "Ocultar guia",
+    done: "Feito",
+    whereLabel: "Onde clicar",
+    steps: {
+      account: {
+        title: "Adicione sua primeira conta",
+        where: "Contas, na barra lateral (no celular: Mais → Contas). Preencha “Adicionar conta” com o saldo de hoje.",
+        cta: "Adicionar conta",
+      },
+      transaction: {
+        title: "Lance uma transação",
+        where: "Toque no círculo + Adicionar no Início, ou escreva no campo de lançamento rápido, como “Café 2,40 hoje”.",
+        cta: "Nova transação",
+      },
+      import: {
+        title: "Importe um extrato do banco",
+        where: "Início → círculo Importar (ou Mais → Importar e exportar). CSVs do Revolut e do Wise funcionam do jeito que vêm.",
+        cta: "Importar CSV",
+      },
+      budget: {
+        title: "Defina um orçamento mensal",
+        where: "Aba Orçamentos → Novo orçamento. Escolha uma categoria e um limite; você recebe um alerta ao chegar a 80%.",
+        cta: "Criar orçamento",
+      },
+      rule: {
+        title: "Ensine suas categorias ao fintrack",
+        where: "Mais → Categorias e regras → Adicionar regra, por exemplo “pingo doce” → Mercado.",
+        cta: "Criar regra",
+      },
+      claude: {
+        title: "Conecte ao Claude",
+        where: "Configurações → Conectar ao Claude: copie o URL do conector. No Claude, vá em Configurações → Conectores → Adicionar conector personalizado, cole o URL e entre no fintrack.",
+        tip: "Depois é só conversar: “paguei 12 € de Uber ontem”.",
+        cta: "Ver como conectar",
+      },
+    },
+  },
   accounts: {
     types: {
       checking: "Conta corrente",
@@ -514,6 +555,8 @@ export const pt = {
       "Exclui para sempre suas contas, transações, orçamentos, metas e seu acesso. Exporte antes se quiser uma cópia.",
     typeToConfirm: "Digite “{word}” para confirmar",
     deleteEverything: "Excluir tudo",
+    showGuide: "Mostrar o guia de primeiros passos",
+    showGuideBody: "Reabre o passo a passo no Início com onde clicar para cada ação.",
     connectorTitle: "Conectar ao Claude",
     connectorBody:
       "Conecte o fintrack ao seu Claude para lançar gastos, receitas e recorrentes só conversando, por exemplo “paguei 12 € de Uber ontem”. Cada pessoa conecta a própria conta e só vê os próprios dados.",

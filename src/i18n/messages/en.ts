@@ -249,6 +249,47 @@ export const en: Messages = {
     recent: "Recent",
     addOne: "Add one",
   },
+  guide: {
+    title: "Getting started",
+    progress: "{done} of {total} done",
+    allDone: "All set! You've set up the whole of fintrack.",
+    hide: "Hide guide",
+    done: "Done",
+    whereLabel: "Where to click",
+    steps: {
+      account: {
+        title: "Add your first account",
+        where: "Accounts in the sidebar (on your phone: More → Accounts). Fill in “Add an account” with today's balance.",
+        cta: "Add account",
+      },
+      transaction: {
+        title: "Record a transaction",
+        where: "Tap the + Add circle on Home, or type in the quick add box, like “Coffee 2.40 today”.",
+        cta: "New transaction",
+      },
+      import: {
+        title: "Import a bank statement",
+        where: "Home → Import circle (or More → Import & export). Revolut and Wise CSVs work as they are.",
+        cta: "Import CSV",
+      },
+      budget: {
+        title: "Set a monthly budget",
+        where: "Budgets tab → New budget. Pick a category and a limit; you'll get an alert at 80%.",
+        cta: "Create budget",
+      },
+      rule: {
+        title: "Teach fintrack your categories",
+        where: "More → Categories & rules → Add a rule, e.g. “pingo doce” → Groceries.",
+        cta: "Create rule",
+      },
+      claude: {
+        title: "Connect to Claude",
+        where: "Settings → Connect to Claude: copy the connector URL. In Claude, go to Settings → Connectors → Add custom connector, paste the URL and sign in to fintrack.",
+        tip: "Then just chat: “I paid €12 for an Uber yesterday”.",
+        cta: "See how to connect",
+      },
+    },
+  },
   accounts: {
     types: {
       checking: "Current account",
@@ -510,6 +551,8 @@ export const en: Messages = {
     deleteAllBody: "Permanently deletes your accounts, transactions, budgets, goals and login. Export first if you want a copy.",
     typeToConfirm: "Type “{word}” to confirm",
     deleteEverything: "Delete everything",
+    showGuide: "Show the getting started guide",
+    showGuideBody: "Brings back the step-by-step on Home showing where to click for each action.",
     connectorTitle: "Connect to Claude",
     connectorBody:
       "Connect fintrack to your Claude to record spending, income and recurring payments just by chatting, like “I paid €12 for an Uber yesterday”. Everyone connects their own account and only sees their own data.",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MoneyInput } from "@/components/money-input";
 import { notFound } from "next/navigation";
 import { and, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { requireUser } from "@/server/session";
@@ -163,7 +164,7 @@ export default async function TransactionPage({
           {isTransfer && <input type="hidden" name="type" value={tx.type} />}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={f.amount} hint={isTransfer ? d.bothSides : undefined}>
-              <input name="amount" inputMode="decimal" defaultValue={minorToDecimal(Math.abs(tx.amountMinor))} className="input" required />
+              <MoneyInput name="amount" defaultMinor={Math.abs(tx.amountMinor)} currency={tx.currency} required />
             </Field>
             <Field label={f.date}>
               <input type="date" name="occurredOn" defaultValue={tx.occurredOn} className="input" required />

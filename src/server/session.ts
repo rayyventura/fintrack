@@ -19,6 +19,7 @@ export interface CurrentUser {
   locale: string;
   currency: string;
   today: string;
+  guideDismissed: boolean;
 }
 
 /**
@@ -51,6 +52,7 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
     locale: settings.locale,
     currency: settings.currency,
     today,
+    guideDismissed: !!settings.guideDismissedAt,
   };
 });
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MoneyInput } from "@/components/money-input";
 import { requireUser } from "@/server/session";
 import { listAccountsWithBalances } from "@/server/queries";
 import { createAccount } from "@/server/actions/accounts";
@@ -67,7 +68,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               <input name="currency" className="input uppercase" defaultValue="EUR" maxLength={3} required />
             </Field>
             <Field label={a9.openingBalance} hint={a9.openingBalanceHint}>
-              <input name="openingBalance" inputMode="decimal" className="input" placeholder="0,00" />
+              <MoneyInput name="openingBalance" currency={null} allowNegative />
             </Field>
             <Field label={a9.openingDate}>
               <input type="date" name="openingDate" className="input" defaultValue={user.today} />

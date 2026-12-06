@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MoneyInput } from "@/components/money-input";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/server/session";
 import { listAccountsWithBalances } from "@/server/queries";
@@ -57,7 +58,7 @@ export default async function AccountPage({
               </select>
             </Field>
             <Field label={a9.openingBalance} hint={a9.notIncome}>
-              <input name="openingBalance" defaultValue={minorToDecimal(account.openingBalanceMinor)} inputMode="decimal" className="input" />
+              <MoneyInput name="openingBalance" defaultMinor={account.openingBalanceMinor} currency={account.currency} allowNegative />
             </Field>
             <Field label={a9.openingDate}>
               <input type="date" name="openingDate" defaultValue={account.openingDate ?? ""} className="input" />

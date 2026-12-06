@@ -25,9 +25,9 @@ export async function PageHeader({ title, subtitle, action, back }: { title: str
   );
 }
 
-export function Card({ children, className, title, action }: { children: ReactNode; className?: string; title?: string; action?: ReactNode }) {
+export function Card({ children, className, title, action, id }: { children: ReactNode; className?: string; title?: string; action?: ReactNode; id?: string }) {
   return (
-    <section className={cx("card", className)}>
+    <section id={id} className={cx("card", className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-3">
           {title && <h2 className="text-[15px] font-semibold">{title}</h2>}

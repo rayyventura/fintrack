@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/server/session";
-import { listAccountsWithBalances, listSchedules, recentTransactions } from "@/server/queries";
+import { guideProgress, listAccountsWithBalances, listSchedules, recentTransactions } from "@/server/queries";
+import { Guide } from "@/components/guide";
 import { monthOverview } from "@/server/analytics";
 import { quickAddTransaction } from "@/server/actions/transactions";
 import { ActionCircle, Avatar, BigMoney, Card, Empty, Flash, Money, Progress, first } from "@/components/ui";
@@ -17,12 +18,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { m, intl } = await getI18n();
   const h = m.home;
   const month = user.today.slice(0, 7);
-  const [accounts, overview, recent, schedules] = await Promise.all([
+  const [accounts, overview, recent, schedules, progress] = await Promise.all([
     listAccountsWithBalances(user.id),
     monthOverview(user.id, month, user.currency),
     recentTransactions(user.id, 8),
     listSchedules(user.id),
+    user.guideDismissed ? Promise.resolve(null) : guideProgress(user.id),
   ]);
+  const guide = progress ? <Guide progress={progress} m={m.guide} /> : null;
   const home = accounts.filter((a) => a.currency === user.currency);
   const other = accounts.filter((a) => a.currency !== user.currency);
   const total = home.reduce((s, a) => s + a.balance, 0);
@@ -43,12 +46,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   if (accounts.length === 0) {
     return (
-      <div className="mx-auto max-w-xl">
+      <div className="mx-auto max-w-xl space-y-4">
         <Card className="mt-6">
           <Empty title={h.welcomeTitle} action={<Link href="/accounts" className="btn btn-primary">{h.addAccount}</Link>}>
             {h.welcomeBody}
           </Empty>
         </Card>
+        {guide}
       </div>
     );
   }
@@ -85,6 +89,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <SubmitButton pendingText={m.common.adding}>{m.common.add}</SubmitButton>
         </form>
       </Card>
+
+      {guide}
 
       <div className="grid grid-cols-3 gap-3">
         {[

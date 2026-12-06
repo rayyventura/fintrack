@@ -205,3 +205,27 @@ export async function listDismissedRecurring(userId: string) {
     .where(eq(recurringDismissals.userId, userId));
   return new Set(rows.map((r) => r.key));
 }
+
+/** What the person has already set up, for the getting-started guide on Home. */
+export async function guideProgress(userId: string) {
+  const res = await getDb().execute(sql`
+    select
+      exists(select 1 from financial_accounts where user_id = ${userId}) as account,
+      exists(select 1 from transactions where user_id = ${userId}) as transaction,
+      exists(select 1 from transactions where user_id = ${userId} and is_manual = false) as import,
+      exists(select 1 from budgets where user_id = ${userId}) as budget,
+      exists(select 1 from categorisation_rules where user_id = ${userId}) as rule,
+      exists(select 1 from oauth_tokens where user_id = ${userId}) as claude
+  `);
+  const row = (res.rows[0] ?? {}) as Record<string, unknown>;
+  const flag = (k: string) => row[k] === true || row[k] === "t";
+  return {
+    account: flag("account"),
+    transaction: flag("transaction"),
+    import: flag("import"),
+    budget: flag("budget"),
+    rule: flag("rule"),
+    claude: flag("claude"),
+  };
+}
+export type GuideProgress = Awaited<ReturnType<typeof guideProgress>>;

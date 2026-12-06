@@ -1,4 +1,5 @@
 import { requireUser } from "@/server/session";
+import { MoneyInput } from "@/components/money-input";
 import { listCategories } from "@/server/queries";
 import { monthOverview } from "@/server/analytics";
 import { createBudget, deleteBudget, updateBudget } from "@/server/actions/planning";
@@ -83,7 +84,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                   <div className="mt-2 flex flex-wrap items-end gap-2">
                     <form action={updateBudget} className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="id" value={b.budget.id} />
-                      <Field label={bm.monthlyLimit}><input name="amount" defaultValue={minorToDecimal(b.budget.amountMinor)} className="input !h-10 w-32" inputMode="decimal" /></Field>
+                      <Field label={bm.monthlyLimit}><span className="block w-36"><MoneyInput name="amount" defaultMinor={b.budget.amountMinor} currency={user.currency} className="input !h-10" /></span></Field>
                       <Field label={bm.alertAtPct}><input name="alertThresholdPct" type="number" min={1} max={100} defaultValue={b.budget.alertThresholdPct} className="input !h-10 w-24" /></Field>
                       <button className="btn btn-secondary btn-sm">{m.common.save}</button>
                     </form>
@@ -103,7 +104,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
         <form action={createBudget} className="grid gap-3 sm:grid-cols-2">
           <input type="hidden" name="startMonth" value={month} />
           <Field label={m.tx.form.category}><CategorySelect cats={expenseCats} /></Field>
-          <Field label={bm.monthlyLimit}><input name="amount" inputMode="decimal" className="input" placeholder="300,00" required /></Field>
+          <Field label={bm.monthlyLimit}><MoneyInput name="amount" currency={user.currency} required /></Field>
           <Field label={bm.alertMeAt} hint={bm.alertHint}>
             <input name="alertThresholdPct" type="number" min={1} max={100} defaultValue={80} className="input" />
           </Field>

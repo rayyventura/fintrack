@@ -4,6 +4,7 @@ import { getI18n } from "@/i18n/server";
 import { BottomNav, SideNav } from "@/components/nav";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Avatar, LogoMark, Wordmark } from "@/components/ui";
+import { NumberLocaleProvider } from "@/components/money-input";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
           <LocaleSwitcher />
         </div>
-        {children}
+        <NumberLocaleProvider locale={user.locale}>{children}</NumberLocaleProvider>
       </main>
       <BottomNav labels={m.nav} />
     </div>

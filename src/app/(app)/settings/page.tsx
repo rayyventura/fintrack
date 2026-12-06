@@ -1,4 +1,5 @@
 import { requireUser } from "@/server/session";
+import { showGuide } from "@/server/actions/guide";
 import { deleteMyData, signOutAction, translateDefaultCategories, updateSettings } from "@/server/actions/settings";
 import { Card, DangerZone, Field, Flash, PageHeader, first } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -42,7 +43,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </form>
       </Card>
 
-      <Card title={s.connectorTitle}>
+      {user.guideDismissed && (
+        <Card>
+          <form action={showGuide} className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              <span className="block text-[15px] font-semibold">{s.showGuide}</span>
+              <span className="text-sm text-muted">{s.showGuideBody}</span>
+            </span>
+            <SubmitButton className="btn btn-secondary btn-sm">{s.showGuide}</SubmitButton>
+          </form>
+        </Card>
+      )}
+
+      <Card id="claude" title={s.connectorTitle} className="scroll-mt-6">
         <p className="mb-3 text-sm text-muted">{s.connectorBody}</p>
         <label className="block">
           <span className="label">{s.connectorUrl}</span>

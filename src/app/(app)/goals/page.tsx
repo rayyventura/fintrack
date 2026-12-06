@@ -1,4 +1,5 @@
 import { requireUser } from "@/server/session";
+import { MoneyInput } from "@/components/money-input";
 import { listGoals } from "@/server/queries";
 import { addContribution, createGoal, deleteGoal, setGoalStatus } from "@/server/actions/planning";
 import { Badge, Card, DangerZone, Empty, Field, Flash, Money, PageHeader, Progress, first } from "@/components/ui";
@@ -54,7 +55,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
                   <option value="in">{gm.add}</option>
                   <option value="out">{gm.withdraw}</option>
                 </select>
-                <input name="amount" inputMode="decimal" placeholder="50,00" className="input !w-32" required aria-label={m.tx.form.amount} />
+                <span className="w-36"><MoneyInput name="amount" currency={user.currency} required aria-label={m.tx.form.amount} /></span>
                 <input type="date" name="contributedOn" defaultValue={user.today} className="input !w-44" aria-label={m.tx.form.date} />
                 <SubmitButton pendingText="…">{m.common.save}</SubmitButton>
               </form>
@@ -95,7 +96,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
       <Card title={gm.newTitle}>
         <form action={createGoal} className="grid gap-3 sm:grid-cols-3">
           <Field label={gm.name}><input name="name" className="input" placeholder={gm.namePlaceholder} required maxLength={80} /></Field>
-          <Field label={gm.target}><input name="amount" inputMode="decimal" className="input" placeholder="5000" required /></Field>
+          <Field label={gm.target}><MoneyInput name="amount" currency={user.currency} required /></Field>
           <Field label={gm.targetDate} hint={m.common.optional}><input type="date" name="targetDate" className="input" /></Field>
           <div className="sm:col-span-3"><SubmitButton>{gm.create}</SubmitButton></div>
         </form>

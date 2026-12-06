@@ -1,4 +1,5 @@
 import type { AccountWithBalance, CategoryRow } from "@/server/queries";
+import { MoneyInput } from "@/components/money-input";
 import { getI18n } from "@/i18n/server";
 import { Field } from "./ui";
 import { SubmitButton } from "./submit-button";
@@ -57,7 +58,7 @@ export async function NewTransactionForm({
       {defaults.refundOfId && <input type="hidden" name="refundOfId" value={defaults.refundOfId} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={f.amount}>
-          <input name="amount" inputMode="decimal" className="input !text-2xl !font-bold" placeholder="0,00" required autoFocus />
+          <MoneyInput name="amount" currency={null} className="input !text-2xl !font-bold" required autoFocus />
         </Field>
         <Field label={f.date}>
           <input type="date" name="occurredOn" defaultValue={today} className="input" required />
@@ -80,7 +81,7 @@ export async function NewTransactionForm({
         )}
         {isTransfer && (
           <Field label={f.amountReceived} hint={f.amountReceivedHint} className="sm:col-span-2">
-            <input name="toAmount" inputMode="decimal" className="input" placeholder={f.sameAsAmount} />
+            <MoneyInput name="toAmount" currency={null} placeholder={f.sameAsAmount} />
           </Field>
         )}
         {type === "adjustment" && (
