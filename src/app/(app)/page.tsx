@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/server/session";
 import { guideProgress, listAccountsWithBalances, listSchedules, recentTransactions } from "@/server/queries";
 import { Guide } from "@/components/guide";
+import { AskClaude } from "@/components/ask-claude";
+import { listConnections } from "@/server/oauth";
 import { monthOverview } from "@/server/analytics";
 import { quickAddTransaction } from "@/server/actions/transactions";
 import { ActionCircle, Avatar, BigMoney, Card, Empty, Flash, Money, Progress, first } from "@/components/ui";
@@ -18,12 +20,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { m, intl } = await getI18n();
   const h = m.home;
   const month = user.today.slice(0, 7);
-  const [accounts, overview, recent, schedules, progress] = await Promise.all([
+  const [accounts, overview, recent, schedules, progress, connections] = await Promise.all([
     listAccountsWithBalances(user.id),
     monthOverview(user.id, month, user.currency),
     recentTransactions(user.id, 8),
     listSchedules(user.id),
     user.guideDismissed ? Promise.resolve(null) : guideProgress(user.id),
+    listConnections(user.id),
   ]);
   const guide = progress ? <Guide progress={progress} m={m.guide} /> : null;
   const home = accounts.filter((a) => a.currency === user.currency);
@@ -89,6 +92,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <SubmitButton pendingText={m.common.adding}>{m.common.add}</SubmitButton>
         </form>
       </Card>
+
+      <AskClaude m={m.askClaude} connected={connections.length > 0} />
 
       {guide}
 
