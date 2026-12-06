@@ -1,5 +1,6 @@
 "use server";
 
+import { revokeAll } from "../banking/connections";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -71,6 +72,8 @@ export async function deleteMyData(fd: FormData) {
   const { m } = await getI18n();
   const typed = String(fd.get("confirm") ?? "").trim().toUpperCase();
   if (typed !== m.settings.deleteWord && typed !== "DELETE") back("/settings", { error: m.flash.typeToConfirm });
+  // End every bank consent first, so nothing can still read the accounts afterwards.
+  await revokeAll(user.id);
   await getDb().delete(users).where(eq(users.id, user.id));
   await signOut({ redirectTo: "/signin" });
 }

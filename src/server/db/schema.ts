@@ -235,6 +235,46 @@ export type Budget = typeof budgets.$inferSelect;
 export type SavingsGoal = typeof savingsGoals.$inferSelect;
 export type RecurringSchedule = typeof recurringSchedules.$inferSelect;
 
+// ---------- Bank sync (Enable Banking) ----------
+export const BANK_CONNECTION_STATUSES = ["pending", "active", "expired", "revoked", "replaced", "error"] as const;
+export type BankConnectionStatus = (typeof BANK_CONNECTION_STATUSES)[number];
+
+export const bankConnections = pgTable("bank_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  provider: text("provider").notNull().default("enablebanking"),
+  aspspName: text("aspsp_name").notNull(),
+  aspspCountry: char("aspsp_country", { length: 2 }).notNull(),
+  status: text("status").$type<BankConnectionStatus>().notNull().default("pending"),
+  stateHash: text("state_hash"),
+  sessionEnc: text("session_enc"),
+  validUntil: timestamp("valid_until", { withTimezone: true, mode: "date" }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true, mode: "date" }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const bankAccounts = pgTable("bank_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  identityHash: text("identity_hash").notNull(),
+  accountUidEnc: text("account_uid_enc").notNull(),
+  name: text("name"),
+  ibanMasked: text("iban_masked"),
+  currency: char("currency", { length: 3 }).notNull().default("EUR"),
+  financialAccountId: uuid("financial_account_id"),
+  syncFrom: date("sync_from", { mode: "string" }),
+  syncedThrough: date("synced_through", { mode: "string" }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true, mode: "date" }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+});
+
+export type BankConnection = typeof bankConnections.$inferSelect;
+export type BankAccount = typeof bankAccounts.$inferSelect;
+
 // ---------- OAuth for the MCP connector ----------
 export const oauthClients = pgTable("oauth_clients", {
   clientId: text("client_id").primaryKey(),
